@@ -38,7 +38,7 @@ fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [original] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, orgId))).limit(1);
   if (!original) return c.json({ error: "Arquivo não encontrado" }, 404);
   const id = randomUUID(), key = orgId + "/" + id, bytes = Buffer.from(await file.arrayBuffer());
-  await writeFile(join(root, id), bytes, { flag: "wx" });
+  await mkdir(join(root, orgId), { recursive: true });\n  await writeFile(join(root, key), bytes, { flag: "wx" });
   const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
   const [version] = await db.insert(fileVersions).values({ organizationId: orgId, fileId: original.id, versionNumber: String(existing.length + 2), storageKey: key, createdBy: c.get("auth").userId }).returning();
   return c.json(version, 201);
