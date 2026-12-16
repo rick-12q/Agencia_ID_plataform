@@ -26,12 +26,14 @@ A integração inicial usa links `https://wa.me/` para abrir uma conversa inicia
 
 ### Requisitos
 - Node.js 20.11 ou superior
-- Docker Desktop (para PostgreSQL local)
+- PostgreSQL 16 ou superior instalado localmente
 - Git
 
 ### Iniciar no Windows (PowerShell)
 1. Clone o repositório e abra a pasta raiz no terminal.
-2. Execute `docker compose up -d`.
+2. Abra o SQL Shell (psql) do PostgreSQL e crie usuário e banco:
+   `CREATE ROLE id_local LOGIN PASSWORD 'local_only_change_me';`
+   `CREATE DATABASE id_platform OWNER id_local;`
 3. Execute `npm install`.
 4. Copie `apps/api/.env.example` para `apps/api/.env`.
 5. Execute `npm run db:generate` e `npm run db:migrate`.
