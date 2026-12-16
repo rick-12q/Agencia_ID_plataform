@@ -38,7 +38,7 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   await storage.save(orgId, id, bytes);
   const [item] = await db.insert(storedFiles).values({ organizationId: orgId, uploadedBy: c.get("auth").userId, projectId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "file.uploaded", resourceType: "file", resourceId: item.id });
-  return c.json(item, 201);
+  return c.json({ id: item.id, projectId: item.projectId, originalName: item.originalName, mimeType: item.mimeType, sizeBytes: item.sizeBytes, createdAt: item.createdAt }, 201);
 });
 fileRoutes.get("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const orgId = c.get("auth").organizationId, id = c.req.param("id");
@@ -81,7 +81,7 @@ fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
   const [version] = await db.insert(fileVersions).values({ organizationId: orgId, fileId: original.id, versionNumber: String(existing.length + 2), storageKey: key, createdBy: c.get("auth").userId }).returning();
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "file.version.created", resourceType: "file_version", resourceId: version.id });
-  return c.json(version, 201);
+  return c.json({ id: version.id, fileId: version.fileId, versionNumber: version.versionNumber, createdAt: version.createdAt }, 201);
 });
 fileRoutes.get("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
   const orgId = c.get("auth").organizationId, id = c.req.param("id");
