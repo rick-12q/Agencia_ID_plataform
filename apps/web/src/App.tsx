@@ -50,7 +50,8 @@ export default function App() {
   const [requestClientId, setRequestClientId] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"EQUIPE" | "CLIENTE">("EQUIPE");
-  const [inviteClient, setInviteClient] = useState("");\n  const [inviteLink, setInviteLink] = useState("");
+  const [inviteClient, setInviteClient] = useState("");
+  const [inviteLink, setInviteLink] = useState("");
   const [vaultLabel, setVaultLabel] = useState("");
   const [vaultUser, setVaultUser] = useState("");
   const [vaultSecret, setVaultSecret] = useState("");
