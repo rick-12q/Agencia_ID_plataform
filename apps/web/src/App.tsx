@@ -1,11 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { LayoutDashboard, Users, FolderKanban, CheckSquare, Bell, ShieldCheck, Plus, LogOut, CalendarDays, Files, KeyRound, ClipboardCheck, Copy, ExternalLink, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, FolderKanban, CheckSquare, Bell, ShieldCheck, Plus, LogOut, CalendarDays, Files, KeyRound, ClipboardCheck, Copy, ExternalLink, BarChart3, type LucideIcon } from "lucide-react";
 
 const API = "http://localhost:4000";
 type User = { id: string; name: string; role: "ADMIN" | "EQUIPE" | "CLIENTE" };
 type Item = { id: string; name?: string; title?: string; status?: string; contactName?: string | null; phone?: string | null; whatsapp?: string | null; dueAt?: string | null; startsAt?: string; readAt?: string | null; body?: string; description?: string; clientResponse?: string | null; label?: string; username?: string | null; originalName?: string; mimeType?: string; membershipId?: string; email?: string; role?: string; action?: string; resourceType?: string; clientId?: string | null };
-type Portal = { clients: Item[]; projects: Item[]; approvals: Item[] };
-type Page = "Visão geral" | "Clientes" | "Projetos" | "Tarefas" | "Agenda" | "Notificações" | "Aprovações" | "Arquivos" | "Cofre" | "Administração" | "Portal do cliente";
+type Portal = { clients: Item[]; projects: Item[]; approvals: Item[] };\ntype Report = { clients: number; projects: number; tasks: number; files: number; approvals: number; tasksByStatus: { status: string; value: number }[] };
+type Page = "Visão geral" | "Relatórios" | "Clientes" | "Projetos" | "Tarefas" | "Agenda" | "Notificações" | "Aprovações" | "Arquivos" | "Cofre" | "Administração" | "Portal do cliente";
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [page, setPage] = useState<Page>("Visão geral");
@@ -18,7 +18,7 @@ export default function App() {
   const [files, setFiles] = useState<Item[]>([]);
   const [vault, setVault] = useState<Item[]>([]);
   const [portal, setPortal] = useState<Portal>({ clients: [], projects: [], approvals: [] });
-  const [audit, setAudit] = useState<Item[]>([]);
+  const [audit, setAudit] = useState<Item[]>([]);\n  const [report, setReport] = useState<Report | null>(null);
   const [members, setMembers] = useState<Item[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -60,11 +60,11 @@ export default function App() {
         setPortal(await api("/api/portal"));
         return;
       }
-      const [c, p, t, ev, n, a, f] = await Promise.all([
+      const [c, p, t, ev, n, a, f, rep] = await Promise.all([
         api("/api/clients"), api("/api/projects"), api("/api/tasks"),
-        api("/api/calendar"), api("/api/notifications"), api("/api/approvals"), api("/api/files")
+        api("/api/calendar"), api("/api/notifications"), api("/api/approvals"), api("/api/files"), api("/api/reports/summary")
       ]);
-      setClients(c); setProjects(p); setTasks(t); setEvents(ev); setNotifications(n); setApprovals(a); setFiles(f);
+      setClients(c); setProjects(p); setTasks(t); setEvents(ev); setNotifications(n); setApprovals(a); setFiles(f); setReport(rep);
       if (current.role === "ADMIN") { const [v, m] = await Promise.all([api("/api/vault"), api("/api/members")]); setVault(v); setMembers(m); }
     } catch { setUser(null); }
   }
@@ -149,11 +149,11 @@ export default function App() {
 
   const nav: [Page, LucideIcon][] = user.role === "CLIENTE"
     ? [["Portal do cliente", LayoutDashboard], ["Aprovações", ClipboardCheck]]
-    : [["Visão geral", LayoutDashboard], ["Clientes", Users], ["Projetos", FolderKanban], ["Tarefas", CheckSquare], ["Agenda", CalendarDays], ["Aprovações", ClipboardCheck], ["Arquivos", Files], ["Notificações", Bell], ...(user.role === "ADMIN" ? [["Cofre", KeyRound] as [Page, LucideIcon], ["Administração", ShieldCheck] as [Page, LucideIcon]] : [])];
+    : [["Visão geral", LayoutDashboard], ["Relatórios", BarChart3], ["Clientes", Users], ["Projetos", FolderKanban], ["Tarefas", CheckSquare], ["Agenda", CalendarDays], ["Aprovações", ClipboardCheck], ["Arquivos", Files], ["Notificações", Bell], ...(user.role === "ADMIN" ? [["Cofre", KeyRound] as [Page, LucideIcon], ["Administração", ShieldCheck] as [Page, LucideIcon]] : [])];
   return <div className="shell"><aside><div className="logo">ID<span>.</span></div><p className="eyebrow">WORKSPACE</p><strong>Minha agência</strong><nav>{nav.map(([label, Icon]) => <button className={page === label ? "selected" : ""} key={label} onClick={() => void loadPage(label)}><Icon size={17} />{label}</button>)}</nav><footer><b>{user.name}</b><button title="Sair" onClick={async () => { await api("/auth/logout", { method: "POST" }); setUser(null); }}><LogOut size={17} /></button></footer></aside>
     <main className="content"><header><div><p className="eyebrow">AGÊNCIA / WORKSPACE</p><h1>{page}</h1></div></header>{error && <p className="notice">{error}</p>}{message && <p className="success">{message}</p>}
       {page === "Visão geral" && <><section className="hero"><p className="eyebrow">PAINEL DE CONTROLE</p><h2>Organize o trabalho.<br/><em>Tenha clareza do todo.</em></h2><p>Clientes, projetos e entregas em um só lugar.</p></section><section className="stats">{[["CLIENTES", clients.length], ["PROJETOS", projects.length], ["TAREFAS", tasks.length]].map(([label, count]) => <article key={label}><small>{label}</small><strong>{count}</strong></article>)}</section><section className="panel"><h2>Próximas tarefas</h2>{tasks.filter(t => t.status !== "DONE").slice(0, 5).map(t => <div className="item" key={t.id}><strong>{t.title}</strong><small>{t.status || "TODO"}</small></div>)}</section></>}
-      {page === "Clientes" && <section className="panel"><div className="panel-head"><h2>Clientes</h2><button className="primary" onClick={() => setModal("client")}><Plus size={16}/> Novo cliente</button></div>{clients.map(i => <div className="item" key={i.id}><strong>{i.name}</strong><small>{i.contactName || i.phone || ""} {i.whatsapp && <a href={"https://wa.me/" + i.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer">WhatsApp <ExternalLink size={12}/></a>}</small></div>)}</section>}
+      {page === "Relatórios" && report && <section className="panel"><h2>Resumo operacional</h2><section className="stats">{[["CLIENTES", report.clients], ["PROJETOS", report.projects], ["TAREFAS", report.tasks], ["ARQUIVOS", report.files], ["APROVAÇÕES", report.approvals]].map(([label, value]) => <article key={label}><small>{label}</small><strong>{value}</strong></article>)}</section><h2>Tarefas por etapa</h2>{report.tasksByStatus.map(row => <div className="item" key={row.status}><strong>{row.status}</strong><small>{row.value} tarefa(s)</small></div>)}</section>}\n      {page === "Clientes" && <section className="panel"><div className="panel-head"><h2>Clientes</h2><button className="primary" onClick={() => setModal("client")}><Plus size={16}/> Novo cliente</button></div>{clients.map(i => <div className="item" key={i.id}><strong>{i.name}</strong><small>{i.contactName || i.phone || ""} {i.whatsapp && <a href={"https://wa.me/" + i.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer">WhatsApp <ExternalLink size={12}/></a>}</small></div>)}</section>}
       {page === "Projetos" && <section className="panel"><div className="panel-head"><h2>Projetos</h2><button className="primary" onClick={() => setModal("project")}><Plus size={16}/> Novo projeto</button></div>{projects.map(i => <div className="item" key={i.id}><strong>{i.name}</strong><small>{i.status}</small></div>)}</section>}
       {page === "Tarefas" && <section className="panel"><div className="panel-head"><h2>Quadro de tarefas</h2><button className="primary" onClick={() => setModal("task")}><Plus size={16}/> Nova tarefa</button></div><div className="kanban">{(["TODO", "IN_PROGRESS", "REVIEW", "BLOCKED", "DONE"] as const).map(status => <div className="kanban-col" key={status}><h3>{({ TODO: "A fazer", IN_PROGRESS: "Em andamento", REVIEW: "Em revisão", BLOCKED: "Bloqueadas", DONE: "Concluídas" })[status]}</h3>{tasks.filter(t => t.status === status).map(t => <article className="task-card" key={t.id}><strong>{t.title}</strong><select value={t.status} onChange={e => void updateTask(t.id, e.target.value)}><option value="TODO">A fazer</option><option value="IN_PROGRESS">Em andamento</option><option value="REVIEW">Em revisão</option><option value="DONE">Concluída</option><option value="BLOCKED">Bloqueada</option></select></article>)}</div>)}</div></section>}
       {page === "Agenda" && <section className="panel"><div className="panel-head"><h2>Agenda da equipe</h2><button className="primary" onClick={() => setModal("event")}><Plus size={16}/> Novo evento</button></div>{events.map(e => <div className="item" key={e.id}><strong>{e.title}</strong><small>{e.startsAt ? new Date(e.startsAt).toLocaleString("pt-BR") : ""}</small></div>)}</section>}
