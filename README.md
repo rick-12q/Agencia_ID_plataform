@@ -15,7 +15,7 @@ Nenhum cartão, Billing Account, serviço pago, trial com cobrança posterior ou
 - Frontend: React, TypeScript, Vite, Tailwind CSS e Lucide.
 - Backend: Node.js, TypeScript, Hono, Drizzle ORM e Zod.
 - Banco local: PostgreSQL.
-- Autenticação: e-mail/senha, Argon2id, sessões persistidas, cookies HttpOnly e proteção CSRF.
+- Autenticação: e-mail/senha, Argon2id, sessões persistidas, cookies HttpOnly, SameSite=Strict e validação de origem nas mutações.
 - Testes: execução local, sem CI/CD pago.
 
 ## WhatsApp
