@@ -17,8 +17,14 @@ publicCollaborationRoutes.post("/invitations/accept", async c => {
   const [invite] = await db.select().from(invitations).where(and(eq(invitations.tokenHash, tokenHash), gt(invitations.expiresAt, new Date()), isNull(invitations.acceptedAt))).limit(1);
   if (!invite) return c.json({ error: "Convite inválido ou expirado" }, 400);
   const email = invite.email.toLowerCase();
-  let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (!user) [user] = await db.insert(users).values({ email, name: p.data.name, passwordHash: await argon2.hash(p.data.password, { type: argon2.argon2id }) }).returning();
+  const [existingUser] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  let user = existingUser;
+  if (user && !user.active) return c.json({ error: "Conta desativada. Procure o administrador." }, 403);
+  if (!user) {
+    const [createdUser] = await db.insert(users).values({ email, name: p.data.name, passwordHash: await argon2.hash(p.data.password, { type: argon2.argon2id }) }).returning();
+    if (!createdUser) return c.json({ error: "Não foi possível criar o usuário" }, 500);
+    user = createdUser;
+  }
   const [membership] = await db.select().from(memberships).where(and(eq(memberships.userId, user.id), eq(memberships.organizationId, invite.organizationId))).limit(1);
   if (!membership) await db.insert(memberships).values({ userId: user.id, organizationId: invite.organizationId, role: invite.role });
   if (invite.clientId) {
