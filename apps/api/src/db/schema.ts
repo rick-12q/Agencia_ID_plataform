@@ -110,7 +110,7 @@ export const clientPortalAccess = pgTable("client_portal_access", {
 export const privacyRequests = pgTable("privacy_requests", {
   id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
   userId: uuid("user_id").references(() => users.id).notNull(), requestType: varchar("request_type", { length: 32 }).notNull(),
-  details: text("details"), status: varchar("status", { length: 24 }).default("OPEN").notNull(),
+  details: text("details"), resolutionNote: text("resolution_note"), status: varchar("status", { length: 24 }).default("OPEN").notNull(),
   resolvedBy: uuid("resolved_by").references(() => users.id), resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("privacy_requests_org_idx").on(t.organizationId), index("privacy_requests_user_idx").on(t.userId)]);
