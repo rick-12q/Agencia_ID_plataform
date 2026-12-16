@@ -76,7 +76,7 @@ export const approvals = pgTable("approvals", {
 }, t => [index("approvals_org_idx").on(t.organizationId)]);
 export const storedFiles = pgTable("stored_files", {
   id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
-  uploadedBy: uuid("uploaded_by").references(() => users.id).notNull(), originalName: varchar("original_name", { length: 255 }).notNull(),
+  uploadedBy: uuid("uploaded_by").references(() => users.id).notNull(), projectId: uuid("project_id").references(() => projects.id), originalName: varchar("original_name", { length: 255 }).notNull(),
   storageKey: varchar("storage_key", { length: 500 }).notNull(), mimeType: varchar("mime_type", { length: 120 }).notNull(),
   sizeBytes: varchar("size_bytes", { length: 30 }).notNull(), checksum: varchar("checksum", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull()
