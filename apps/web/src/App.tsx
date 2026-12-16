@@ -87,6 +87,7 @@ export default function App() {
   }
   async function createItem() {
     if (!modal || !value.trim()) return;
+    if (modal === "event" && !dateValue) { setError("Informe a data e o horário do evento."); return; }
     try {
       const path = modal === "client" ? "clients" : modal === "project" ? "projects" : modal === "task" ? "tasks" : "calendar";
       const body = modal === "task" ? { title: value } : modal === "event" ? { title: value, startsAt: new Date(dateValue).toISOString() } : { name: value };
@@ -102,8 +103,8 @@ export default function App() {
     e.preventDefault(); setError(""); setMessage("");
     try {
       const data = await api("/api/invitations", { method: "POST", body: JSON.stringify({ email: inviteEmail, role: inviteRole, ...(inviteRole === "CLIENTE" && inviteClient ? { clientId: inviteClient } : {}) }) });
-      await navigator.clipboard.writeText(data.token);
-      setMessage("Convite criado. O token foi copiado para a área de transferência; envie-o manualmente por um canal seguro.");
+      await navigator.clipboard.writeText(window.location.origin + window.location.pathname + "?invite=" + encodeURIComponent(data.token));
+      setMessage("Convite criado. O link de convite foi copiado; envie-o manualmente por um canal seguro.");
       setInviteEmail(""); setInviteClient("");
     } catch (x) { setError(x instanceof Error ? x.message : "Erro ao criar convite."); }
   }
