@@ -1,4 +1,4 @@
-# Estado do projeto — AGENCY HUB
+# Estado do projeto — Plataforma ID
 
 Atualizado em: 2026-12-16
 
