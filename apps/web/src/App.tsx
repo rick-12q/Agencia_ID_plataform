@@ -154,7 +154,8 @@ export default function App() {
     try { await api("/api/notifications/" + id + "/read", { method: "PATCH" }); await refresh(); }
     catch (x) { setError(x instanceof Error ? x.message : "Erro."); }
   }
-  async function decideApproval(id: string, status: "APPROVED" | "REJECTED") { try { await api("/api/approvals/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); await refresh(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao decidir aprovação."); } }\n  async function respondApproval(id: string, response: "APPROVED" | "CHANGES_REQUESTED") {
+  async function decideApproval(id: string, status: "APPROVED" | "REJECTED") { try { await api("/api/approvals/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); await refresh(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao decidir aprovação."); } }
+  async function respondApproval(id: string, response: "APPROVED" | "CHANGES_REQUESTED") {
     try { await api("/api/portal/approvals/" + id + "/respond", { method: "POST", body: JSON.stringify({ response }) }); setPortal(await api("/api/portal")); }
     catch (x) { setError(x instanceof Error ? x.message : "Erro."); }
   }
