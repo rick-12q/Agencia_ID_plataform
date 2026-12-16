@@ -2,13 +2,12 @@ import { Hono } from "hono";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, basename } from "node:path";
+import { basename } from "node:path";
+import { storage } from "../storage/provider.js";
 import { db } from "../db/client.js";
 import { fileVersions, mediaComments, storedFiles, auditLogs, projects, clientPortalAccess } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
-const root = join(process.cwd(), "storage", "uploads");
 const maxBytes = 15 * 1024 * 1024;
 const allowed = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf", "video/mp4", "video/webm"]);
 function matchesFileSignature(type: string, bytes: Buffer) {
@@ -36,8 +35,7 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   const id = randomUUID(), key = orgId + "/" + id;
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!matchesFileSignature(file.type, bytes)) return c.json({ error: "O conteúdo do arquivo não corresponde ao tipo declarado" }, 415);
-  await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
-  await writeFile(join(root, key), bytes, { flag: "wx" });
+  await storage.save(orgId, id, bytes);
   const [item] = await db.insert(storedFiles).values({ organizationId: orgId, uploadedBy: c.get("auth").userId, projectId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "file.uploaded", resourceType: "file", resourceId: item.id });
   return c.json(item, 201);
@@ -52,7 +50,7 @@ fileRoutes.get("/:id/versions/:versionId/download", allowRoles("ADMIN", "EQUIPE"
   const orgId = c.get("auth").organizationId, fileId = c.req.param("id");
   const [version] = await db.select().from(fileVersions).where(and(eq(fileVersions.id, c.req.param("versionId")), eq(fileVersions.fileId, fileId), eq(fileVersions.organizationId, orgId))).limit(1);
   if (!version) return c.json({ error: "Versão não encontrada" }, 404);
-  try { const bytes = await readFile(join(root, version.storageKey)); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+  try { const bytes = await storage.read(version.storageKey); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
 });
 
 fileRoutes.get("/:id/portal-download", async c => {
@@ -64,7 +62,7 @@ fileRoutes.get("/:id/portal-download", async c => {
   if (!project?.clientId) return c.json({ error: "Arquivo não compartilhado com cliente" }, 403);
   const [access] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId), eq(clientPortalAccess.clientId, project.clientId))).limit(1);
   if (!access) return c.json({ error: "Acesso negado" }, 403);
-  try { const bytes = await readFile(join(root, item.storageKey)); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+  try { const bytes = await storage.read(item.storageKey); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
 });
 fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
@@ -79,8 +77,7 @@ fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   if (!original) return c.json({ error: "Arquivo não encontrado" }, 404);
   const id = randomUUID(), key = orgId + "/" + id, bytes = Buffer.from(await file.arrayBuffer());
   if (!matchesFileSignature(file.type, bytes)) return c.json({ error: "O conteúdo do arquivo não corresponde ao tipo declarado" }, 415);
-  await mkdir(join(root, orgId), { recursive: true });
-  await writeFile(join(root, key), bytes, { flag: "wx" });
+  await storage.save(orgId, id, bytes);
   const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
   const [version] = await db.insert(fileVersions).values({ organizationId: orgId, fileId: original.id, versionNumber: String(existing.length + 2), storageKey: key, createdBy: c.get("auth").userId }).returning();
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "file.version.created", resourceType: "file_version", resourceId: version.id });
