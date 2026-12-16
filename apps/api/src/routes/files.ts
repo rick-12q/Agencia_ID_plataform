@@ -5,7 +5,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { db } from "../db/client.js";
-import { fileVersions, mediaComments, storedFiles, auditLogs, projects } from "../db/schema.js";
+import { fileVersions, mediaComments, storedFiles, auditLogs, projects, clientPortalAccess } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 const root = join(process.cwd(), "storage", "uploads");
@@ -53,6 +53,18 @@ fileRoutes.get("/:id/versions/:versionId/download", allowRoles("ADMIN", "EQUIPE"
   const [version] = await db.select().from(fileVersions).where(and(eq(fileVersions.id, c.req.param("versionId")), eq(fileVersions.fileId, fileId), eq(fileVersions.organizationId, orgId))).limit(1);
   if (!version) return c.json({ error: "Versão não encontrada" }, 404);
   try { const bytes = await readFile(join(root, version.storageKey)); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+});
+
+fileRoutes.get("/:id/portal-download", async c => {
+  const auth = c.get("auth");
+  if (auth.role !== "CLIENTE") return c.json({ error: "Rota exclusiva para clientes" }, 403);
+  const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, auth.organizationId))).limit(1);
+  if (!item?.projectId) return c.json({ error: "Arquivo não encontrado" }, 404);
+  const [project] = await db.select({ clientId: projects.clientId }).from(projects).where(and(eq(projects.id, item.projectId), eq(projects.organizationId, auth.organizationId))).limit(1);
+  if (!project?.clientId) return c.json({ error: "Arquivo não compartilhado com cliente" }, 403);
+  const [access] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId), eq(clientPortalAccess.clientId, project.clientId))).limit(1);
+  if (!access) return c.json({ error: "Acesso negado" }, 403);
+  try { const bytes = await readFile(join(root, item.storageKey)); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
 });
 fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
