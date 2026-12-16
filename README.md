@@ -36,8 +36,9 @@ A integração inicial usa links `https://wa.me/` para abrir uma conversa inicia
    `CREATE DATABASE id_platform OWNER id_local;`
 3. Execute `npm install`.
 4. Copie `apps/api/.env.example` para `apps/api/.env`.
-5. Execute `npm run db:generate` e `npm run db:migrate`.
-6. Execute `npm run dev` e abra `http://localhost:5173`.
+5. Gere uma chave local com `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` e substitua o valor de `CREDENTIALS_ENCRYPTION_KEY` no arquivo `.env`. Guarde essa chave em local seguro: sem ela, o cofre não poderá ser descriptografado.
+6. Execute `npm run db:generate` e `npm run db:migrate`.
+7. Execute `npm run dev` e abra `http://localhost:5173`.
 
 A API responde em `http://localhost:4000/health`. O armazenamento de arquivos é local em `apps/api/storage/uploads` e não deve ser enviado ao Git.
 
