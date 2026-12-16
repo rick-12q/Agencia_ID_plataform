@@ -84,7 +84,7 @@ export default function App() {
   async function acceptInvitation(e: FormEvent) {
     e.preventDefault(); setError(""); setMessage("");
     try {
-      await api("/api/invitations/accept", { method: "POST", body: JSON.stringify({ token: inviteToken, name: acceptName, password: acceptPassword }) });
+      await api("/public/invitations/accept", { method: "POST", body: JSON.stringify({ token: inviteToken, name: acceptName, password: acceptPassword }) });
       setInviteToken(""); window.history.replaceState({}, "", window.location.pathname);
       setMessage("Convite aceito. Agora entre com o e-mail convidado e a senha definida.");
     } catch (x) { setError(x instanceof Error ? x.message : "Não foi possível aceitar o convite."); }
