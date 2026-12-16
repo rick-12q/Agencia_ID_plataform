@@ -5,7 +5,7 @@ import { serve } from "@hono/node-server";
 import { config } from "./config.js";
 import { authRoutes } from "./routes/auth.js";
 import { workspaceRoutes } from "./routes/workspace.js";
-import { collaborationRoutes } from "./routes/collaboration.js";
+import { collaborationRoutes, publicCollaborationRoutes } from "./routes/collaboration.js";
 import { fileRoutes } from "./routes/files.js";
 import { healthRoutes } from "./routes/health.js";
 import { requestSecurity, authRateLimit } from "./middleware/security.js";
@@ -15,6 +15,7 @@ app.use("*", cors({ origin: config.APP_ORIGIN, credentials: true, allowMethods: 
 app.route("/health", healthRoutes);
 app.use("/auth/*", authRateLimit);
 app.route("/auth", authRoutes);
+app.route("/api", publicCollaborationRoutes);
 app.route("/api", workspaceRoutes);
 app.route("/api", collaborationRoutes);
 app.route("/api/files", fileRoutes);
