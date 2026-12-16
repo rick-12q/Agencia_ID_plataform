@@ -1,4 +1,4 @@
-# Segurança — AGENCY HUB
+# Segurança — Plataforma ID
 
 ## Escopo atual
 Esta versão é exclusivamente local e ainda não está aprovada para produção. Use dados fictícios durante os testes.
