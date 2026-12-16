@@ -10,7 +10,7 @@ Repositório inicializado. A implementação funcional da Fase 1 ainda não foi 
 
 Nenhum cartão, Billing Account, serviço pago, trial com cobrança posterior ou excedente automático é permitido. Consulte [COST_POLICY.md](COST_POLICY.md).
 
-## Stack planejada
+## Stack
 
 - Frontend: React, TypeScript, Vite, Tailwind CSS e Lucide.
 - Backend: Node.js, TypeScript, Hono, Drizzle ORM e Zod.
