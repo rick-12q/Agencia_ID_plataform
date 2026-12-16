@@ -14,7 +14,7 @@ authRoutes.post("/register", async c => {
   if (!parsed.success) return c.json({ error: "Dados inválidos", details: parsed.error.flatten() }, 400);
   const input = parsed.data;
   const email = input.email.toLowerCase();
-  const slug = input.organization.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + randomBytes(3).toString("hex");
+  const slug = input.organization.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + randomBytes(3).toString("hex");
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
   try {
     await db.transaction(async tx => {
