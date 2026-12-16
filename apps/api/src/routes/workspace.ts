@@ -8,7 +8,7 @@ import { allowRoles } from "../middleware/permissions.js";
 export const workspaceRoutes = new Hono();
 workspaceRoutes.use("*", requireAuth);
 workspaceRoutes.get("/me", c => c.json(c.get("auth")));
-workspaceRoutes.get("/clients", async c => c.json(await db.select().from(clients).where(eq(clients.organizationId, c.get("auth").organizationId)).orderBy(desc(clients.createdAt))));
+workspaceRoutes.get("/clients", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(clients).where(eq(clients.organizationId, c.get("auth").organizationId)).orderBy(desc(clients.createdAt))));
 workspaceRoutes.post("/clients", allowRoles("ADMIN", "EQUIPE"), async c => {
   const parsed = z.object({ name: z.string().min(2).max(180), contactName: z.string().max(160).optional(), phone: z.string().max(30).optional(), whatsapp: z.string().max(30).optional(), notes: z.string().max(5000).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Dados inválidos", details: parsed.error.flatten() }, 400);
@@ -17,7 +17,7 @@ workspaceRoutes.post("/clients", allowRoles("ADMIN", "EQUIPE"), async c => {
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "client.created", resourceType: "client", resourceId: client.id });
   return c.json(client, 201);
 });
-workspaceRoutes.get("/projects", async c => c.json(await db.select().from(projects).where(eq(projects.organizationId, c.get("auth").organizationId)).orderBy(desc(projects.createdAt))));
+workspaceRoutes.get("/projects", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(projects).where(eq(projects.organizationId, c.get("auth").organizationId)).orderBy(desc(projects.createdAt))));
 workspaceRoutes.post("/projects", allowRoles("ADMIN", "EQUIPE"), async c => {
   const parsed = z.object({ name: z.string().min(2).max(180), description: z.string().max(5000).optional(), clientId: z.string().uuid().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Dados inválidos" }, 400);
@@ -30,7 +30,7 @@ workspaceRoutes.post("/projects", allowRoles("ADMIN", "EQUIPE"), async c => {
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "project.created", resourceType: "project", resourceId: project.id });
   return c.json(project, 201);
 });
-workspaceRoutes.get("/tasks", async c => c.json(await db.select().from(tasks).where(eq(tasks.organizationId, c.get("auth").organizationId)).orderBy(desc(tasks.createdAt))));
+workspaceRoutes.get("/tasks", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(tasks).where(eq(tasks.organizationId, c.get("auth").organizationId)).orderBy(desc(tasks.createdAt))));
 workspaceRoutes.post("/tasks", allowRoles("ADMIN", "EQUIPE"), async c => {
   const parsed = z.object({ title: z.string().min(2).max(200), description: z.string().max(5000).optional(), projectId: z.string().uuid().optional(), dueAt: z.string().datetime().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Dados inválidos" }, 400);
