@@ -1,10 +1,161 @@
-import {useEffect,useState} from "react"; import {LayoutDashboard,Users,FolderKanban,CheckSquare,Bell,ShieldCheck,Plus,LogOut,CalendarDays} from "lucide-react";
-const API="http://localhost:4000"; type User={id:string;name:string}; type Item={id:string;name?:string;title?:string;status?:string;contactName?:string|null};
-export default function App(){const [user,setUser]=useState<User|null>(null),[page,setPage]=useState("Visão geral"),[clients,setClients]=useState<Item[]>([]),[projects,setProjects]=useState<Item[]>([]),[tasks,setTasks]=useState<Item[]>([]),[error,setError]=useState(""),[register,setRegister]=useState(false),[form,setForm]=useState({organization:"",name:"",email:"",password:""}),[modal,setModal]=useState<"client"|"project"|"task"|null>(null),[value,setValue]=useState("");
-async function api(path:string,init:RequestInit={}){const r=await fetch(API+path,{...init,credentials:"include",headers:{"Content-Type":"application/json",...init.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Falha");return d;}
-async function refresh(){try{const me=await api("/api/me");setUser({id:me.userId,name:me.name});const [c,p,t]=await Promise.all([api("/api/clients"),api("/api/projects"),api("/api/tasks")]);setClients(c);setProjects(p);setTasks(t);}catch{setUser(null);}} useEffect(()=>{void refresh();},[]);
-async function auth(e:React.FormEvent){e.preventDefault();setError("");try{if(register){await api("/auth/register",{method:"POST",body:JSON.stringify(form)});setRegister(false);setError("Organização criada. Faça login.");}else{await api("/auth/login",{method:"POST",body:JSON.stringify({email:form.email,password:form.password})});await refresh();}}catch(x){setError(x instanceof Error?x.message:"Erro");}}
-async function create(){if(!modal||!value.trim())return;try{await api("/api/"+(modal==="client"?"clients":modal==="project"?"projects":"tasks"),{method:"POST",body:JSON.stringify(modal==="task"?{title:value}:{name:value})});setModal(null);setValue("");await refresh();}catch(x){setError(x instanceof Error?x.message:"Erro");}}
-if(!user)return <main className="auth"><form className="auth-card" onSubmit={auth}><div className="logo">ID<span>.</span></div><p className="eyebrow">PLATAFORMA DE GESTÃO</p><h1>{register?"Crie sua agência":"Bem-vindo de volta"}</h1>{register&&<><label>Nome da agência<input required value={form.organization} onChange={e=>setForm({...form,organization:e.target.value})}/></label><label>Seu nome<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label></>}<label>E-mail<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Senha<input type="password" minLength={register?12:1} required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>{error&&<p className="notice">{error}</p>}<button className="primary">{register?"Criar organização":"Entrar"}</button><button type="button" className="link" onClick={()=>{setRegister(!register);setError("");}}>{register?"Já tenho acesso":"Criar primeira organização"}</button><small>Ambiente local · sem cobrança · sem serviços pagos</small></form></main>;
-const nav=[["Visão geral",LayoutDashboard],["Clientes",Users],["Projetos",FolderKanban],["Tarefas",CheckSquare],["Agenda",CalendarDays],["Notificações",Bell],["Administração",ShieldCheck]] as const;
-return <div className="shell"><aside><div className="logo">ID<span>.</span></div><p className="eyebrow">WORKSPACE</p><strong>Minha agência</strong><nav>{nav.map(([label,Icon])=><button className={page===label?"selected":""} key={label} onClick={()=>setPage(label)}><Icon size={17}/>{label}</button>)}</nav><footer><b>{user.name}</b><button title="Sair" onClick={async()=>{await api("/auth/logout",{method:"POST"});setUser(null);}}><LogOut size={17}/></button></footer></aside><main className="content"><header><div><p className="eyebrow">AGÊNCIA / WORKSPACE</p><h1>{page}</h1></div></header>{error&&<p className="notice">{error}</p>}{page==="Visão geral"&&<><section className="hero"><p className="eyebrow">PAINEL DE CONTROLE</p><h2>Organize o trabalho.<br/><em>Tenha clareza do todo.</em></h2><p>Clientes, projetos e entregas em um só lugar.</p></section><section className="stats">{[["CLIENTES",clients.length],["PROJETOS",projects.length],["TAREFAS",tasks.length]].map(([x,n])=><article key={x}><small>{x}</small><strong>{n}</strong></article>)}</section></>}{["Clientes","Projetos","Tarefas"].includes(page)&&<section className="panel"><div className="panel-head"><h2>{page}</h2><button className="primary" onClick={()=>setModal(page==="Clientes"?"client":page==="Projetos"?"project":"task")}><Plus size={16}/> Novo</button></div>{(page==="Clientes"?clients:page==="Projetos"?projects:tasks).map(i=><div className="item" key={i.id}><strong>{i.name||i.title}</strong><small>{i.contactName||i.status||""}</small></div>)}</section>}{page==="Agenda"&&<section className="panel"><CalendarDays/><h2>Agenda</h2><p>Os prazos das tarefas serão exibidos aqui.</p></section>}{page==="Notificações"&&<section className="panel"><Bell/><h2>Notificações internas</h2><p>Central de avisos da organização.</p></section>}{page==="Administração"&&<section className="panel"><ShieldCheck/><h2>Administração</h2><p>Permissões e trilha de auditoria.</p><small>Gastos e faturamento não fazem parte desta plataforma.</small></section>}</main>{modal&&<div className="overlay"><section className="dialog"><button className="close" onClick={()=>setModal(null)}>×</button><h2>Novo {modal==="client"?"cliente":modal==="project"?"projeto":"tarefa"}</h2><input autoFocus value={value} onChange={e=>setValue(e.target.value)} placeholder="Nome ou título"/><button className="primary" onClick={create}>Salvar</button></section></div>}</div>;}
+import { FormEvent, useEffect, useState } from "react";
+import { LayoutDashboard, Users, FolderKanban, CheckSquare, Bell, ShieldCheck, Plus, LogOut, CalendarDays, Files, KeyRound, ClipboardCheck, Copy, ExternalLink } from "lucide-react";
+
+const API = "http://localhost:4000";
+type User = { id: string; name: string; role: "ADMIN" | "EQUIPE" | "CLIENTE" };
+type Item = { id: string; name?: string; title?: string; status?: string; contactName?: string | null; phone?: string | null; whatsapp?: string | null; dueAt?: string | null; startsAt?: string; readAt?: string | null; body?: string; label?: string; username?: string | null; originalName?: string; mimeType?: string };
+type Portal = { clients: Item[]; projects: Item[]; approvals: Item[] };
+type Page = "Visão geral" | "Clientes" | "Projetos" | "Tarefas" | "Agenda" | "Notificações" | "Aprovações" | "Arquivos" | "Cofre" | "Administração" | "Portal do cliente";
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [page, setPage] = useState<Page>("Visão geral");
+  const [clients, setClients] = useState<Item[]>([]);
+  const [projects, setProjects] = useState<Item[]>([]);
+  const [tasks, setTasks] = useState<Item[]>([]);
+  const [events, setEvents] = useState<Item[]>([]);
+  const [notifications, setNotifications] = useState<Item[]>([]);
+  const [approvals, setApprovals] = useState<Item[]>([]);
+  const [files, setFiles] = useState<Item[]>([]);
+  const [vault, setVault] = useState<Item[]>([]);
+  const [portal, setPortal] = useState<Portal>({ clients: [], projects: [], approvals: [] });
+  const [audit, setAudit] = useState<Item[]>([]);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [register, setRegister] = useState(false);
+  const [form, setForm] = useState({ organization: "", name: "", email: "", password: "" });
+  const [modal, setModal] = useState<"client" | "project" | "task" | "event" | null>(null);
+  const [value, setValue] = useState("");
+  const [dateValue, setDateValue] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"EQUIPE" | "CLIENTE">("EQUIPE");
+  const [inviteClient, setInviteClient] = useState("");
+  const [vaultLabel, setVaultLabel] = useState("");
+  const [vaultUser, setVaultUser] = useState("");
+  const [vaultSecret, setVaultSecret] = useState("");
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [upload, setUpload] = useState<File | null>(null);
+  const [inviteToken, setInviteToken] = useState(new URLSearchParams(window.location.search).get("invite") || "");
+  const [acceptName, setAcceptName] = useState("");
+  const [acceptPassword, setAcceptPassword] = useState("");
+
+  async function api(path: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers);
+    if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+    const response = await fetch(API + path, { ...init, credentials: "include", headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
+    return data;
+  }
+  async function refresh() {
+    try {
+      const me = await api("/api/me");
+      const current: User = { id: me.userId, name: me.name, role: me.role };
+      setUser(current);
+      if (current.role === "CLIENTE") {
+        setPage("Portal do cliente");
+        setPortal(await api("/api/portal"));
+        return;
+      }
+      const [c, p, t, ev, n, a, f] = await Promise.all([
+        api("/api/clients"), api("/api/projects"), api("/api/tasks"),
+        api("/api/calendar"), api("/api/notifications"), api("/api/approvals"), api("/api/files")
+      ]);
+      setClients(c); setProjects(p); setTasks(t); setEvents(ev); setNotifications(n); setApprovals(a); setFiles(f);
+      if (current.role === "ADMIN") setVault(await api("/api/vault"));
+    } catch { setUser(null); }
+  }
+  useEffect(() => { void refresh(); }, []);
+  async function auth(e: FormEvent) {
+    e.preventDefault(); setError(""); setMessage("");
+    try {
+      if (register) {
+        await api("/auth/register", { method: "POST", body: JSON.stringify(form) });
+        setRegister(false); setMessage("Organização criada. Agora entre com seu e-mail e senha.");
+      } else {
+        await api("/auth/login", { method: "POST", body: JSON.stringify({ email: form.email, password: form.password }) });
+        await refresh();
+      }
+    } catch (x) { setError(x instanceof Error ? x.message : "Erro de autenticação."); }
+  }
+  async function acceptInvitation(e: FormEvent) {
+    e.preventDefault(); setError(""); setMessage("");
+    try {
+      await api("/api/invitations/accept", { method: "POST", body: JSON.stringify({ token: inviteToken, name: acceptName, password: acceptPassword }) });
+      setInviteToken(""); window.history.replaceState({}, "", window.location.pathname);
+      setMessage("Convite aceito. Agora entre com o e-mail convidado e a senha definida.");
+    } catch (x) { setError(x instanceof Error ? x.message : "Não foi possível aceitar o convite."); }
+  }
+  async function createItem() {
+    if (!modal || !value.trim()) return;
+    try {
+      const path = modal === "client" ? "clients" : modal === "project" ? "projects" : modal === "task" ? "tasks" : "calendar";
+      const body = modal === "task" ? { title: value } : modal === "event" ? { title: value, startsAt: new Date(dateValue).toISOString() } : { name: value };
+      await api("/api/" + path, { method: "POST", body: JSON.stringify(body) });
+      setModal(null); setValue(""); setDateValue(""); await refresh();
+    } catch (x) { setError(x instanceof Error ? x.message : "Erro ao salvar."); }
+  }
+  async function updateTask(id: string, status: string) {
+    try { await api("/api/tasks/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status }) }); await refresh(); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro ao atualizar tarefa."); }
+  }
+  async function createInvite(e: FormEvent) {
+    e.preventDefault(); setError(""); setMessage("");
+    try {
+      const data = await api("/api/invitations", { method: "POST", body: JSON.stringify({ email: inviteEmail, role: inviteRole, ...(inviteRole === "CLIENTE" && inviteClient ? { clientId: inviteClient } : {}) }) });
+      await navigator.clipboard.writeText(data.token);
+      setMessage("Convite criado. O token foi copiado para a área de transferência; envie-o manualmente por um canal seguro.");
+      setInviteEmail(""); setInviteClient("");
+    } catch (x) { setError(x instanceof Error ? x.message : "Erro ao criar convite."); }
+  }
+  async function saveVault(e: FormEvent) {
+    e.preventDefault();
+    try { await api("/api/vault", { method: "POST", body: JSON.stringify({ label: vaultLabel, username: vaultUser || undefined, secret: vaultSecret }) }); setVaultLabel(""); setVaultUser(""); setVaultSecret(""); await refresh(); setMessage("Credencial armazenada criptografada."); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro no cofre."); }
+  }
+  async function revealSecret(id: string) {
+    try { const data = await api("/api/vault/" + id + "/reveal"); setRevealed(old => ({ ...old, [id]: data.secret })); }
+    catch (x) { setError(x instanceof Error ? x.message : "Não foi possível revelar."); }
+  }
+  async function uploadFile(e: FormEvent) {
+    e.preventDefault(); if (!upload) return;
+    const data = new FormData(); data.set("file", upload);
+    try { await api("/api/files", { method: "POST", body: data }); setUpload(null); await refresh(); setMessage("Arquivo armazenado localmente."); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro no upload."); }
+  }
+  async function loadAudit() { try { setAudit(await api("/api/audit")); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar auditoria."); } }
+  async function loadPage(next: Page) {
+    setPage(next); setError(""); setMessage("");
+    try { if (next === "Administração" && user?.role === "ADMIN") await loadAudit(); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro."); }
+  }
+  async function markRead(id: string) {
+    try { await api("/api/notifications/" + id + "/read", { method: "PATCH" }); await refresh(); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro."); }
+  }
+  async function respondApproval(id: string, response: "APPROVED" | "CHANGES_REQUESTED") {
+    try { await api("/api/portal/approvals/" + id + "/respond", { method: "POST", body: JSON.stringify({ response }) }); setPortal(await api("/api/portal")); }
+    catch (x) { setError(x instanceof Error ? x.message : "Erro."); }
+  }
+  if (inviteToken) return <main className="auth"><form className="auth-card" onSubmit={acceptInvitation}><div className="logo">ID<span>.</span></div><p className="eyebrow">CONVITE DE ACESSO</p><h1>Entre na sua equipe</h1><label>Seu nome<input required value={acceptName} onChange={e => setAcceptName(e.target.value)} /></label><label>Crie uma senha (mínimo 12 caracteres)<input type="password" minLength={12} required value={acceptPassword} onChange={e => setAcceptPassword(e.target.value)} /></label>{error && <p className="notice">{error}</p>}<button className="primary">Aceitar convite</button></form></main>;
+  if (!user) return <main className="auth"><form className="auth-card" onSubmit={auth}><div className="logo">ID<span>.</span></div><p className="eyebrow">PLATAFORMA DE GESTÃO</p><h1>{register ? "Crie sua agência" : "Bem-vindo de volta"}</h1>{register && <><label>Nome da agência<input required value={form.organization} onChange={e => setForm({ ...form, organization: e.target.value })} /></label><label>Seu nome<input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label></>}<label>E-mail<input type="email" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label><label>Senha<input type="password" minLength={register ? 12 : 1} required value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></label>{error && <p className="notice">{error}</p>}{message && <p className="success">{message}</p>}<button className="primary">{register ? "Criar organização" : "Entrar"}</button><button type="button" className="link" onClick={() => { setRegister(!register); setError(""); }}>{register ? "Já tenho acesso" : "Criar primeira organização"}</button><small>Ambiente local · sem cobrança · sem serviços pagos</small></form></main>;
+
+  const nav: [Page, typeof LayoutDashboard][] = user.role === "CLIENTE"
+    ? [["Portal do cliente", LayoutDashboard], ["Aprovações", ClipboardCheck]]
+    : [["Visão geral", LayoutDashboard], ["Clientes", Users], ["Projetos", FolderKanban], ["Tarefas", CheckSquare], ["Agenda", CalendarDays], ["Aprovações", ClipboardCheck], ["Arquivos", Files], ["Notificações", Bell], ...(user.role === "ADMIN" ? [["Cofre", KeyRound] as [Page, typeof LayoutDashboard], ["Administração", ShieldCheck] as [Page, typeof LayoutDashboard]] : [])];
+  return <div className="shell"><aside><div className="logo">ID<span>.</span></div><p className="eyebrow">WORKSPACE</p><strong>Minha agência</strong><nav>{nav.map(([label, Icon]) => <button className={page === label ? "selected" : ""} key={label} onClick={() => void loadPage(label)}><Icon size={17} />{label}</button>)}</nav><footer><b>{user.name}</b><button title="Sair" onClick={async () => { await api("/auth/logout", { method: "POST" }); setUser(null); }}><LogOut size={17} /></button></footer></aside>
+    <main className="content"><header><div><p className="eyebrow">AGÊNCIA / WORKSPACE</p><h1>{page}</h1></div></header>{error && <p className="notice">{error}</p>}{message && <p className="success">{message}</p>}
+      {page === "Visão geral" && <><section className="hero"><p className="eyebrow">PAINEL DE CONTROLE</p><h2>Organize o trabalho.<br/><em>Tenha clareza do todo.</em></h2><p>Clientes, projetos e entregas em um só lugar.</p></section><section className="stats">{[["CLIENTES", clients.length], ["PROJETOS", projects.length], ["TAREFAS", tasks.length]].map(([label, count]) => <article key={label}><small>{label}</small><strong>{count}</strong></article>)}</section><section className="panel"><h2>Próximas tarefas</h2>{tasks.filter(t => t.status !== "DONE").slice(0, 5).map(t => <div className="item" key={t.id}><strong>{t.title}</strong><small>{t.status || "TODO"}</small></div>)}</section></>}
+      {page === "Clientes" && <section className="panel"><div className="panel-head"><h2>Clientes</h2><button className="primary" onClick={() => setModal("client")}><Plus size={16}/> Novo cliente</button></div>{clients.map(i => <div className="item" key={i.id}><strong>{i.name}</strong><small>{i.contactName || i.phone || ""} {i.whatsapp && <a href={"https://wa.me/" + i.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer">WhatsApp <ExternalLink size={12}/></a>}</small></div>)}</section>}
+      {page === "Projetos" && <section className="panel"><div className="panel-head"><h2>Projetos</h2><button className="primary" onClick={() => setModal("project")}><Plus size={16}/> Novo projeto</button></div>{projects.map(i => <div className="item" key={i.id}><strong>{i.name}</strong><small>{i.status}</small></div>)}</section>}
+      {page === "Tarefas" && <section className="panel"><div className="panel-head"><h2>Quadro de tarefas</h2><button className="primary" onClick={() => setModal("task")}><Plus size={16}/> Nova tarefa</button></div><div className="kanban">{(["TODO", "IN_PROGRESS", "REVIEW", "DONE"] as const).map(status => <div className="kanban-col" key={status}><h3>{({ TODO: "A fazer", IN_PROGRESS: "Em andamento", REVIEW: "Em revisão", DONE: "Concluídas" })[status]}</h3>{tasks.filter(t => t.status === status).map(t => <article className="task-card" key={t.id}><strong>{t.title}</strong><select value={t.status} onChange={e => void updateTask(t.id, e.target.value)}><option value="TODO">A fazer</option><option value="IN_PROGRESS">Em andamento</option><option value="REVIEW">Em revisão</option><option value="DONE">Concluída</option><option value="BLOCKED">Bloqueada</option></select></article>)}</div>)}</div></section>}
+      {page === "Agenda" && <section className="panel"><div className="panel-head"><h2>Agenda da equipe</h2><button className="primary" onClick={() => setModal("event")}><Plus size={16}/> Novo evento</button></div>{events.map(e => <div className="item" key={e.id}><strong>{e.title}</strong><small>{e.startsAt ? new Date(e.startsAt).toLocaleString("pt-BR") : ""}</small></div>)}</section>}
+      {page === "Aprovações" && (user.role === "CLIENTE" ? <section className="panel"><h2>Projetos compartilhados</h2>{portal.projects.map(p => <div className="item" key={p.id}><strong>{p.name}</strong><small>{p.status}</small></div>)}<h2>Solicitações de aprovação</h2>{portal.approvals.map(a => <div className="item" key={a.id}><strong>{a.title}</strong><small>{a.status}</small><div className="actions"><button className="primary" onClick={() => void respondApproval(a.id, "APPROVED")}>Aprovar</button><button className="secondary" onClick={() => void respondApproval(a.id, "CHANGES_REQUESTED")}>Solicitar ajustes</button></div></div>)}</section> : <section className="panel"><div className="panel-head"><h2>Aprovações</h2><button className="primary" onClick={async () => { const title = window.prompt("Título da aprovação"); if (title) { try { await api("/api/approvals", { method: "POST", body: JSON.stringify({ title }) }); await refresh(); } catch (x) { setError(x instanceof Error ? x.message : "Erro"); } } }}>Nova solicitação</button></div>{approvals.map(a => <div className="item" key={a.id}><strong>{a.title}</strong><small>{a.status} {a.clientResponse ? " · Retorno: " + a.clientResponse : ""}</small></div>)}</section>)}
+      {page === "Arquivos" && <section className="panel"><div className="panel-head"><h2>Arquivos do projeto</h2></div><form className="inline-form" onSubmit={uploadFile}><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm" onChange={e => setUpload(e.target.files?.[0] || null)}/><button className="primary" disabled={!upload}>Enviar arquivo</button><small>Máximo 15 MB · imagens, PDF e vídeo · armazenamento local</small></form>{files.map(f => <div className="item" key={f.id}><strong>{f.originalName}</strong><small>{f.mimeType} · <a href={API + "/api/files/" + f.id + "/download"} onClick={async e => { e.preventDefault(); try { const response = await fetch(API + "/api/files/" + f.id + "/download", { credentials: "include" }); if (!response.ok) throw new Error("Falha no download"); const blob = await response.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = f.originalName || "arquivo"; a.click(); URL.revokeObjectURL(url); } catch (x) { setError(x instanceof Error ? x.message : "Erro"); } }}>Baixar</a></small></div>)}</section>}
+      {page === "Notificações" && <section className="panel"><h2>Notificações internas</h2>{notifications.map(n => <div className="item" key={n.id}><strong>{n.title}</strong><small>{n.body}</small>{!n.readAt && <button className="secondary" onClick={() => void markRead(n.id)}>Marcar como lida</button>}</div>)}</section>}
+      {page === "Cofre" && user.role === "ADMIN" && <section className="panel"><h2>Cofre de credenciais</h2><form className="stack-form" onSubmit={saveVault}><input placeholder="Nome da credencial" required value={vaultLabel} onChange={e => setVaultLabel(e.target.value)}/><input placeholder="Usuário (opcional)" value={vaultUser} onChange={e => setVaultUser(e.target.value)}/><input type="password" placeholder="Senha ou segredo" required value={vaultSecret} onChange={e => setVaultSecret(e.target.value)}/><button className="primary">Salvar criptografado</button></form>{vault.map(v => <div className="item" key={v.id}><strong>{v.label}</strong><small>{v.username || "Sem usuário"}</small><button className="secondary" onClick={() => void revealSecret(v.id)}>Revelar</button>{revealed[v.id] && <p className="secret">{revealed[v.id]}</p>}</div>)}</section>}
+      {page === "Administração" && user.role === "ADMIN" && <><section className="panel"><h2>Convidar pessoas</h2><form className="stack-form" onSubmit={createInvite}><input type="email" placeholder="E-mail da pessoa" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)}/><select value={inviteRole} onChange={e => setInviteRole(e.target.value as "EQUIPE" | "CLIENTE")}><option value="EQUIPE">Equipe</option><option value="CLIENTE">Cliente</option></select>{inviteRole === "CLIENTE" && <select required value={inviteClient} onChange={e => setInviteClient(e.target.value)}><option value="">Selecione o cliente</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}<button className="primary">Gerar convite</button><small>Sem envio de e-mail: o token será copiado para você compartilhar manualmente.</small></form></section><section className="panel"><div className="panel-head"><h2>Auditoria recente</h2><button className="secondary" onClick={() => void loadAudit()}><Copy size={14}/> Atualizar</button></div>{audit.map(a => <div className="item" key={a.id}><strong>{a.title || a.name || a.status || a.id}</strong><small>{a.body || ""}</small></div>)}</section></>}
+      {page === "Portal do cliente" && user.role === "CLIENTE" && <section className="panel"><h2>Seus projetos</h2>{portal.projects.map(p => <div className="item" key={p.id}><strong>{p.name}</strong><small>{p.description}</small></div>)}<h2>Suas aprovações</h2>{portal.approvals.map(a => <div className="item" key={a.id}><strong>{a.title}</strong><small>{a.status}</small><div className="actions"><button className="primary" onClick={() => void respondApproval(a.id, "APPROVED")}>Aprovar</button><button className="secondary" onClick={() => void respondApproval(a.id, "CHANGES_REQUESTED")}>Solicitar ajustes</button></div></div>)}</section>}
+    </main>
+    {modal && <div className="overlay"><section className="dialog"><button className="close" onClick={() => setModal(null)}>×</button><h2>Novo {modal === "client" ? "cliente" : modal === "project" ? "projeto" : modal === "task" ? "tarefa" : "evento"}</h2><input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder="Nome ou título"/>{modal === "event" && <input type="datetime-local" required value={dateValue} onChange={e => setDateValue(e.target.value)}/>}<button className="primary" onClick={() => void createItem()}>Salvar</button></section></div>}
+  </div>;
+}
