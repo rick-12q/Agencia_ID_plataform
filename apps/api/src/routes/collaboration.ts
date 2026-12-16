@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { db } from "../db/client.js";
-import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs, clientPortalAccess, clients } from "../db/schema.js";
+import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs, clientPortalAccess, clients, clientRequests } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 import { encryptSecret, decryptSecret } from "../security/crypto.js";
@@ -45,6 +45,18 @@ collaborationRoutes.post("/invitations", allowRoles("ADMIN"), async c => {
   const [invite] = await db.insert(invitations).values({ organizationId: c.get("auth").organizationId, email: p.data.email.toLowerCase(), role: p.data.role, clientId: p.data.clientId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 7 * 86400000) }).returning({ id: invitations.id, email: invitations.email, expiresAt: invitations.expiresAt });
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "invitation.created", resourceType: "invitation", resourceId: invite.id });
   return c.json({ ...invite, token, instruction: "Copie o token e envie por um canal seguro. Nenhum e-mail é enviado automaticamente." }, 201);
+});
+
+collaborationRoutes.get("/requests", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(clientRequests).where(eq(clientRequests.organizationId, c.get("auth").organizationId)).orderBy(desc(clientRequests.createdAt))));
+collaborationRoutes.patch("/requests/:id", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const p = z.object({ status: z.enum(["IN_PROGRESS", "COMPLETED", "DECLINED"]), staffResponse: z.string().max(3000).optional() }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Atualização inválida" }, 400);
+  const orgId = c.get("auth").organizationId;
+  const [item] = await db.update(clientRequests).set({ status: p.data.status, staffResponse: p.data.staffResponse, respondedBy: c.get("auth").userId, respondedAt: new Date() }).where(and(eq(clientRequests.id, c.req.param("id")), eq(clientRequests.organizationId, orgId))).returning();
+  if (!item) return c.json({ error: "Solicitação não encontrada" }, 404);
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "client.request.updated", resourceType: "client_request", resourceId: item.id });
+  await db.insert(notifications).values({ organizationId: orgId, userId: item.createdBy, title: "Atualização da sua solicitação", body: item.title + " — " + p.data.status });
+  return c.json(item);
 });
 collaborationRoutes.get("/calendar", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(calendarEvents).where(eq(calendarEvents.organizationId, c.get("auth").organizationId)).orderBy(calendarEvents.startsAt)));
 collaborationRoutes.post("/calendar", allowRoles("ADMIN", "EQUIPE"), async c => {
@@ -107,7 +119,21 @@ collaborationRoutes.get("/portal", async c => {
   const visibleProjects = projectRows.filter(x => x.clientId && ids.includes(x.clientId));
   const approvalRows = await db.select().from(approvals).where(eq(approvals.organizationId, auth.organizationId));
   const visibleApprovals = approvalRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
-  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals });
+  const requestRows = await db.select().from(clientRequests).where(eq(clientRequests.organizationId, auth.organizationId));
+  const visibleRequests = requestRows.filter(x => ids.includes(x.clientId));
+  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals, requests: visibleRequests });
+});
+
+collaborationRoutes.post("/portal/requests", async c => {
+  const auth = c.get("auth");
+  if (auth.role !== "CLIENTE") return c.json({ error: "Portal exclusivo para clientes" }, 403);
+  const p = z.object({ clientId: z.string().uuid(), title: z.string().min(2).max(180), description: z.string().max(5000).optional() }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Solicitação inválida" }, 400);
+  const [access] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId), eq(clientPortalAccess.clientId, p.data.clientId))).limit(1);
+  if (!access) return c.json({ error: "Cliente fora do seu acesso" }, 403);
+  const [item] = await db.insert(clientRequests).values({ organizationId: auth.organizationId, clientId: p.data.clientId, createdBy: auth.userId, title: p.data.title, description: p.data.description }).returning();
+  await db.insert(auditLogs).values({ organizationId: auth.organizationId, actorUserId: auth.userId, action: "client.request.created", resourceType: "client_request", resourceId: item.id });
+  return c.json(item, 201);
 });
 collaborationRoutes.post("/portal/approvals/:id/respond", async c => {
   const auth = c.get("auth");
