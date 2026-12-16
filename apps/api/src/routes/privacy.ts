@@ -27,7 +27,9 @@ privacyRoutes.post("/requests", async c => {
 });
 privacyRoutes.get("/requests", allowRoles("ADMIN"), async c => c.json(await db.select().from(privacyRequests).where(eq(privacyRequests.organizationId, c.get("auth").organizationId)).orderBy(desc(privacyRequests.createdAt))));
 privacyRoutes.patch("/requests/:id/resolve", allowRoles("ADMIN"), async c => {
-  const [request] = await db.update(privacyRequests).set({ status: "RESOLVED", resolvedBy: c.get("auth").userId, resolvedAt: new Date() }).where(and(eq(privacyRequests.id, c.req.param("id")), eq(privacyRequests.organizationId, c.get("auth").organizationId))).returning();
+  const p = z.object({ resolutionNote: z.string().trim().min(10).max(3000) }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Descreva como a solicitação foi tratada" }, 400);
+  const [request] = await db.update(privacyRequests).set({ status: "RESOLVED", resolutionNote: p.data.resolutionNote, resolvedBy: c.get("auth").userId, resolvedAt: new Date() }).where(and(eq(privacyRequests.id, c.req.param("id")), eq(privacyRequests.organizationId, c.get("auth").organizationId))).returning();
   if (!request) return c.json({ error: "Solicitação não encontrada" }, 404);
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "privacy.request.resolved", resourceType: "privacy_request", resourceId: request.id });
   return c.json(request);
