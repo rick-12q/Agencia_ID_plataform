@@ -43,5 +43,5 @@ workspaceRoutes.post("/tasks", allowRoles("ADMIN", "EQUIPE"), async c => {
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "task.created", resourceType: "task", resourceId: task.id });
   return c.json(task, 201);
 });
-workspaceRoutes.get("/notifications", async c => c.json(await db.select().from(notifications).where(and(eq(notifications.organizationId, c.get("auth").organizationId), eq(notifications.userId, c.get("auth").userId))).orderBy(desc(notifications.createdAt))));
+
 workspaceRoutes.get("/audit", allowRoles("ADMIN"), async c => c.json(await db.select().from(auditLogs).where(eq(auditLogs.organizationId, c.get("auth").organizationId)).orderBy(desc(auditLogs.createdAt)).limit(200)));
