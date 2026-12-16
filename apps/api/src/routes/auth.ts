@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import argon2 from "argon2";
 import { randomBytes, createHash } from "node:crypto";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { users, orgs, memberships, sessions, auditLogs } from "../db/schema.js";
 import { config } from "../config.js";
