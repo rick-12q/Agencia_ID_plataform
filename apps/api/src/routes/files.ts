@@ -5,7 +5,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { db } from "../db/client.js";
-import { fileVersions, mediaComments, storedFiles, auditLogs } from "../db/schema.js";
+import { fileVersions, mediaComments, storedFiles, auditLogs, projects } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 const root = join(process.cwd(), "storage", "uploads");
@@ -26,15 +26,19 @@ fileRoutes.get("/", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.se
 fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   const form = await c.req.formData();
   const file = form.get("file");
+  const rawProjectId = form.get("projectId");
+  const projectId = typeof rawProjectId === "string" && rawProjectId ? rawProjectId : undefined;
   if (!(file instanceof File)) return c.json({ error: "Arquivo obrigatório" }, 400);
   if (file.size < 1 || file.size > maxBytes) return c.json({ error: "O arquivo deve ter até 15 MB" }, 413);
   if (!allowed.has(file.type)) return c.json({ error: "Tipo de arquivo não permitido" }, 415);
-  const id = randomUUID(), key = c.get("auth").organizationId + "/" + id;
+  const orgId = c.get("auth").organizationId;
+  if (projectId) { const valid = z.string().uuid().safeParse(projectId); if (!valid.success) return c.json({ error: "Projeto inválido" }, 400); const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.organizationId, orgId))).limit(1); if (!project) return c.json({ error: "Projeto não encontrado nesta organização" }, 404); }
+  const id = randomUUID(), key = orgId + "/" + id;
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!matchesFileSignature(file.type, bytes)) return c.json({ error: "O conteúdo do arquivo não corresponde ao tipo declarado" }, 415);
   await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
   await writeFile(join(root, key), bytes, { flag: "wx" });
-  const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
+  const [item] = await db.insert(storedFiles).values({ organizationId: orgId, uploadedBy: c.get("auth").userId, projectId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "file.uploaded", resourceType: "file", resourceId: item.id });
   return c.json(item, 201);
 });
