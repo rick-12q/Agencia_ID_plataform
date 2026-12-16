@@ -58,7 +58,7 @@ export default function App() {
 
   async function api(path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers);
-    if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+    if (init.body !== undefined && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
     const response = await fetch(API + path, { ...init, credentials: "include", headers });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
