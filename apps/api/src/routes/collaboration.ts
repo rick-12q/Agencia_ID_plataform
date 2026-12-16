@@ -52,7 +52,7 @@ collaborationRoutes.patch("/approvals/:id", allowRoles("ADMIN"), async c => {
   const p = z.object({ status: z.enum(["APPROVED", "REJECTED"]), decisionNote: z.string().max(3000).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Dados inválidos" }, 400);
   const orgId = c.get("auth").organizationId;
-  const [item] = await db.update(approvals).set({ status: p.data.status, decidedBy: c.get("auth").userId, decidedAt: new Date(), description: p.data.decisionNote }).where(and(eq(approvals.id, c.req.param("id")), eq(approvals.organizationId, orgId))).returning();
+  const [item] = await db.update(approvals).set({ status: p.data.status, decidedBy: c.get("auth").userId, decidedAt: new Date(), decisionNote: p.data.decisionNote }).where(and(eq(approvals.id, c.req.param("id")), eq(approvals.organizationId, orgId))).returning();
   if (!item) return c.json({ error: "Solicitação não encontrada" }, 404);
   return c.json(item);
 });
