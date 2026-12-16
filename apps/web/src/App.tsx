@@ -20,7 +20,8 @@ export default function App() {
   const [files, setFiles] = useState<Item[]>([]);
   const [fileComments, setFileComments] = useState<Record<string, Item[]>>({});
   const [fileVersions, setFileVersions] = useState<Record<string, Item[]>>({});
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});\n  const [mediaMetadata, setMediaMetadata] = useState<Record<string, { timestamp: string; x: string; y: string }>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [mediaMetadata, setMediaMetadata] = useState<Record<string, { timestamp: string; x: string; y: string }>>({});
   const [taskComments, setTaskComments] = useState<Record<string, Item[]>>({});
   const [taskCommentDrafts, setTaskCommentDrafts] = useState<Record<string, string>>({});
   const [vault, setVault] = useState<Item[]>([]);
