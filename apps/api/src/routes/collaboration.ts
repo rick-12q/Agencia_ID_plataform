@@ -32,6 +32,7 @@ collaborationRoutes.post("/invitations", allowRoles("ADMIN"), async c => {
   const p = z.object({ email: z.string().email().max(254), role: z.enum(["EQUIPE", "CLIENTE"]), clientId: z.string().uuid().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Dados inválidos" }, 400);
   const token = randomBytes(32).toString("base64url");
+  if (p.data.role === "CLIENTE" && !p.data.clientId) return c.json({ error: "Selecione o cliente vinculado ao acesso" }, 400);
   if (p.data.clientId && p.data.role !== "CLIENTE") return c.json({ error: "Acesso de cliente exige o papel CLIENTE" }, 400);
   if (p.data.clientId) { const [client] = await db.select({ id: clients.id }).from(clients).where(and(eq(clients.id, p.data.clientId), eq(clients.organizationId, c.get("auth").organizationId))).limit(1); if (!client) return c.json({ error: "Cliente não encontrado nesta organização" }, 404); }
   const [invite] = await db.insert(invitations).values({ organizationId: c.get("auth").organizationId, email: p.data.email.toLowerCase(), role: p.data.role, clientId: p.data.clientId, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 7 * 86400000) }).returning({ id: invitations.id, email: invitations.email, expiresAt: invitations.expiresAt });
