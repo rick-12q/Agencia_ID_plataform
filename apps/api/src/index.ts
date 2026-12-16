@@ -1,0 +1,14 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { serve } from "@hono/node-server";
+import { config } from "./config.js";
+import { authRoutes } from "./routes/auth.js";
+import { workspaceRoutes } from "./routes/workspace.js";
+const app = new Hono();
+app.use("*", cors({ origin: config.APP_ORIGIN, credentials: true, allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allowHeaders: ["Content-Type"] }));
+app.get("/health", c => c.json({ status: "ok", service: "id-api", environment: config.NODE_ENV }));
+app.route("/auth", authRoutes);
+app.route("/api", workspaceRoutes);
+app.notFound(c => c.json({ error: "Rota não encontrada" }, 404));
+app.onError((error, c) => { console.error(error); return c.json({ error: "Erro interno" }, 500); });
+serve({ fetch: app.fetch, port: config.API_PORT }, info => console.log(`API disponível em http://localhost:${info.port}`));
