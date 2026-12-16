@@ -50,3 +50,11 @@ A aplicação poderá gerar um link `https://wa.me/NUMERO?text=...` para o usuá
 ## Critério de implantação
 
 Antes de qualquer serviço remoto, documentar: fornecedor, plano exato, cotas, cartão, faturamento, cobrança por excedente, comportamento ao atingir limites e alternativa local. Se qualquer ponto não puder ser confirmado como compatível com R$ 0,00, não ativar o serviço.
+
+## Dependências locais
+
+- PostgreSQL Community Edition instalado na própria máquina.
+- Node.js e npm.
+- Git e VS Code opcionais.
+- Docker não é necessário. Não usar Docker Desktop se os termos de licença aplicáveis à empresa exigirem pagamento.
+- Nenhuma telemetria, fonte remota, analytics ou serviço externo é necessário para executar a aplicação localmente.
