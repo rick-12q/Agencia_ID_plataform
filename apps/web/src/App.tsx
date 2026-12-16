@@ -36,7 +36,8 @@ export default function App() {
   const [modal, setModal] = useState<"client" | "project" | "task" | "event" | null>(null);
   const [value, setValue] = useState("");
   const [dateValue, setDateValue] = useState("");
-  const [projectClientId, setProjectClientId] = useState("");\n  const [taskProjectId, setTaskProjectId] = useState("");
+  const [projectClientId, setProjectClientId] = useState("");
+  const [taskProjectId, setTaskProjectId] = useState("");
   const [approvalTitle, setApprovalTitle] = useState("");
   const [approvalProjectId, setApprovalProjectId] = useState("");
   const [requestTitle, setRequestTitle] = useState("");
