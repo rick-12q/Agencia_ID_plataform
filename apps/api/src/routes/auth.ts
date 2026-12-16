@@ -14,14 +14,23 @@ authRoutes.post("/register", async c => {
   if (!parsed.success) return c.json({ error: "Dados inválidos", details: parsed.error.flatten() }, 400);
   const input = parsed.data;
   const email = input.email.toLowerCase();
-  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-  if (existing) return c.json({ error: "E-mail já cadastrado" }, 409);
-  const slug = input.organization.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + randomBytes(3).toString("hex");
+  const slug = input.organization.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + randomBytes(3).toString("hex");
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
-  const [org] = await db.insert(orgs).values({ name: input.organization, slug }).returning();
-  const [user] = await db.insert(users).values({ email, name: input.name, passwordHash }).returning();
-  await db.insert(memberships).values({ organizationId: org.id, userId: user.id, role: "ADMIN" });
-  await db.insert(auditLogs).values({ organizationId: org.id, actorUserId: user.id, action: "organization.created", resourceType: "organization", resourceId: org.id });
+  try {
+    await db.transaction(async tx => {
+      const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+      if (existing) throw new Error("EMAIL_ALREADY_EXISTS");
+      const [org] = await tx.insert(orgs).values({ name: input.organization, slug }).returning();
+      if (!org) throw new Error("ORGANIZATION_CREATE_FAILED");
+      const [user] = await tx.insert(users).values({ email, name: input.name, passwordHash }).returning();
+      if (!user) throw new Error("USER_CREATE_FAILED");
+      await tx.insert(memberships).values({ organizationId: org.id, userId: user.id, role: "ADMIN" });
+      await tx.insert(auditLogs).values({ organizationId: org.id, actorUserId: user.id, action: "organization.created", resourceType: "organization", resourceId: org.id });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "EMAIL_ALREADY_EXISTS") return c.json({ error: "E-mail já cadastrado" }, 409);
+    throw error;
+  }
   return c.json({ message: "Organização criada. Faça login para entrar." }, 201);
 });
 authRoutes.post("/login", async c => {
