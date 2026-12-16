@@ -44,7 +44,8 @@ export default function App() {
   const [vaultUser, setVaultUser] = useState("");
   const [vaultSecret, setVaultSecret] = useState("");
   const [revealed, setRevealed] = useState<Record<string, string>>({});
-  const [upload, setUpload] = useState<File | null>(null);\n  const [uploadProjectId, setUploadProjectId] = useState("");
+  const [upload, setUpload] = useState<File | null>(null);
+  const [uploadProjectId, setUploadProjectId] = useState("");
   const [inviteToken, setInviteToken] = useState(new URLSearchParams(window.location.search).get("invite") || "");
   const [acceptName, setAcceptName] = useState("");
   const [acceptPassword, setAcceptPassword] = useState("");
