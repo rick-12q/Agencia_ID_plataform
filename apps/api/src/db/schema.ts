@@ -52,7 +52,7 @@ export const notifications = pgTable("notifications", {
 
 export const invitations = pgTable("invitations", {
   id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
-  email: varchar("email", { length: 254 }).notNull(), role: roleEnum("role").notNull(),
+  email: varchar("email", { length: 254 }).notNull(), role: roleEnum("role").notNull(), clientId: uuid("client_id").references(() => clients.id),
   tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(), expiresAt: timestamp("expires_at").notNull(),
   acceptedAt: timestamp("accepted_at"), createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("invitations_org_idx").on(t.organizationId)]);
@@ -71,7 +71,7 @@ export const approvals = pgTable("approvals", {
   id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
   projectId: uuid("project_id").references(() => projects.id), requestedBy: uuid("requested_by").references(() => users.id).notNull(),
   title: varchar("title", { length: 180 }).notNull(), description: text("description"), decisionNote: text("decision_note"),
-  status: varchar("status", { length: 24 }).default("PENDING").notNull(), decidedBy: uuid("decided_by").references(() => users.id),
+  status: varchar("status", { length: 24 }).default("PENDING").notNull(), clientResponse: text("client_response"), clientRespondedAt: timestamp("client_responded_at"), decidedBy: uuid("decided_by").references(() => users.id),
   decidedAt: timestamp("decided_at"), createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("approvals_org_idx").on(t.organizationId)]);
 export const storedFiles = pgTable("stored_files", {
@@ -100,3 +100,9 @@ export const mediaComments = pgTable("media_comments", {
   xPercent: varchar("x_percent", { length: 12 }), yPercent: varchar("y_percent", { length: 12 }),
   createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("media_comments_org_file_idx").on(t.organizationId, t.fileId)]);
+
+export const clientPortalAccess = pgTable("client_portal_access", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  clientId: uuid("client_id").references(() => clients.id).notNull(), userId: uuid("user_id").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [uniqueIndex("client_portal_client_user_uq").on(t.clientId, t.userId), index("client_portal_user_idx").on(t.organizationId, t.userId)]);
