@@ -18,3 +18,5 @@
 .secret{font-family:ui-monospace,monospace;overflow-wrap:anywhere;color:#7dd3c7;background:#101a29;padding:10px;border-radius:7px}
 .item a{display:inline-flex;align-items:center;gap:4px;color:#7dd3c7;text-decoration:none;margin-left:6px}
 @media(max-width:900px){.kanban{grid-template-columns:repeat(4,210px)}}
+
+.member-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.member-row>div{flex:1;min-width:160px}.member-row select{padding:8px;background:#101a29;border:1px solid #35485c;border-radius:8px;color:#e9eff5}
