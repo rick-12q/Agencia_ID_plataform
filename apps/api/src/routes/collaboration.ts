@@ -27,6 +27,7 @@ publicCollaborationRoutes.post("/invitations/accept", async c => {
   }
   const [membership] = await db.select().from(memberships).where(and(eq(memberships.userId, user.id), eq(memberships.organizationId, invite.organizationId))).limit(1);
   if (!membership) await db.insert(memberships).values({ userId: user.id, organizationId: invite.organizationId, role: invite.role });
+  else if (membership.role !== invite.role) await db.update(memberships).set({ role: invite.role }).where(eq(memberships.id, membership.id));
   if (invite.clientId) {
     const [access] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.clientId, invite.clientId), eq(clientPortalAccess.userId, user.id))).limit(1);
     if (!access) await db.insert(clientPortalAccess).values({ organizationId: invite.organizationId, clientId: invite.clientId, userId: user.id });
