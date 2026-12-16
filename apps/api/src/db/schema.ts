@@ -49,3 +49,54 @@ export const notifications = pgTable("notifications", {
   userId: uuid("user_id").references(() => users.id).notNull(), title: varchar("title", { length: 180 }).notNull(),
   body: text("body").notNull(), readAt: timestamp("read_at"), createdAt: timestamp("created_at").defaultNow().notNull()
 });
+
+export const invitations = pgTable("invitations", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  email: varchar("email", { length: 254 }).notNull(), role: roleEnum("role").notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(), expiresAt: timestamp("expires_at").notNull(),
+  acceptedAt: timestamp("accepted_at"), createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("invitations_org_idx").on(t.organizationId)]);
+export const calendarEvents = pgTable("calendar_events", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  title: varchar("title", { length: 180 }).notNull(), description: text("description"),
+  startsAt: timestamp("starts_at").notNull(), endsAt: timestamp("ends_at"),
+  createdBy: uuid("created_by").references(() => users.id), createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("calendar_org_start_idx").on(t.organizationId, t.startsAt)]);
+export const taskComments = pgTable("task_comments", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  taskId: uuid("task_id").references(() => tasks.id).notNull(), authorId: uuid("author_id").references(() => users.id).notNull(),
+  body: text("body").notNull(), createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("task_comments_org_task_idx").on(t.organizationId, t.taskId)]);
+export const approvals = pgTable("approvals", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  projectId: uuid("project_id").references(() => projects.id), requestedBy: uuid("requested_by").references(() => users.id).notNull(),
+  title: varchar("title", { length: 180 }).notNull(), description: text("description"),
+  status: varchar("status", { length: 24 }).default("PENDING").notNull(), decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at"), createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("approvals_org_idx").on(t.organizationId)]);
+export const storedFiles = pgTable("stored_files", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  uploadedBy: uuid("uploaded_by").references(() => users.id).notNull(), originalName: varchar("original_name", { length: 255 }).notNull(),
+  storageKey: varchar("storage_key", { length: 500 }).notNull(), mimeType: varchar("mime_type", { length: 120 }).notNull(),
+  sizeBytes: varchar("size_bytes", { length: 30 }).notNull(), checksum: varchar("checksum", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("stored_files_org_idx").on(t.organizationId)]);
+export const credentialVault = pgTable("credential_vault", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  label: varchar("label", { length: 180 }).notNull(), username: text("username"), encryptedPayload: text("encrypted_payload").notNull(),
+  nonce: varchar("nonce", { length: 64 }).notNull(), authTag: varchar("auth_tag", { length: 64 }).notNull(),
+  createdBy: uuid("created_by").references(() => users.id).notNull(), createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("credential_vault_org_idx").on(t.organizationId)]);
+export const fileVersions = pgTable("file_versions", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  fileId: uuid("file_id").references(() => storedFiles.id).notNull(), versionNumber: varchar("version_number", { length: 30 }).notNull(),
+  storageKey: varchar("storage_key", { length: 500 }).notNull(), createdBy: uuid("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("file_versions_org_file_idx").on(t.organizationId, t.fileId)]);
+export const mediaComments = pgTable("media_comments", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  fileId: uuid("file_id").references(() => storedFiles.id).notNull(), authorId: uuid("author_id").references(() => users.id).notNull(),
+  body: text("body").notNull(), timestampSeconds: varchar("timestamp_seconds", { length: 30 }),
+  xPercent: varchar("x_percent", { length: 12 }), yPercent: varchar("y_percent", { length: 12 }),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("media_comments_org_file_idx").on(t.organizationId, t.fileId)]);
