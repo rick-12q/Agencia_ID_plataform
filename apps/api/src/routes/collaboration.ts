@@ -113,7 +113,7 @@ collaborationRoutes.get("/portal", async c => {
   const access = await db.select({ clientId: clientPortalAccess.clientId }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId)));
   if (!access.length) return c.json({ clients: [], projects: [], approvals: [], requests: [], files: [] });
   const ids = access.map(x => x.clientId);
-  const clientRows = await db.select().from(clients).where(and(eq(clients.organizationId, auth.organizationId)));
+  const clientRows = await db.select({ id: clients.id, name: clients.name, contactName: clients.contactName, phone: clients.phone, whatsapp: clients.whatsapp, createdAt: clients.createdAt }).from(clients).where(eq(clients.organizationId, auth.organizationId));
   const visibleClients = clientRows.filter(x => ids.includes(x.id));
   const projectRows = await db.select({ id: projects.id, clientId: projects.clientId, name: projects.name, description: projects.description, status: projects.status, createdAt: projects.createdAt }).from(projects).where(eq(projects.organizationId, auth.organizationId));
   const visibleProjects = projectRows.filter(x => x.clientId && ids.includes(x.clientId));
@@ -123,7 +123,7 @@ collaborationRoutes.get("/portal", async c => {
   const visibleFiles = fileRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
   const requestRows = await db.select({ id: clientRequests.id, clientId: clientRequests.clientId, title: clientRequests.title, description: clientRequests.description, status: clientRequests.status, staffResponse: clientRequests.staffResponse, createdAt: clientRequests.createdAt }).from(clientRequests).where(eq(clientRequests.organizationId, auth.organizationId));
   const visibleRequests = requestRows.filter(x => ids.includes(x.clientId));
-  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects.map(({ clientId: _clientId, ...item }) => item), approvals: visibleApprovals, requests: visibleRequests.map(({ clientId: _clientId, ...item }) => item), files: visibleFiles });
+  return c.json({ clients: visibleClients, projects: visibleProjects.map(({ clientId: _clientId, ...item }) => item), approvals: visibleApprovals, requests: visibleRequests.map(({ clientId: _clientId, ...item }) => item), files: visibleFiles });
 });
 
 collaborationRoutes.post("/portal/requests", async c => {
