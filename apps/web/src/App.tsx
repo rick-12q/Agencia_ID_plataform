@@ -16,7 +16,9 @@ export default function App() {
   const [events, setEvents] = useState<Item[]>([]);
   const [notifications, setNotifications] = useState<Item[]>([]);
   const [approvals, setApprovals] = useState<Item[]>([]);
-  const [files, setFiles] = useState<Item[]>([]);\n  const [fileComments, setFileComments] = useState<Record<string, Item[]>>({});\n  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<Item[]>([]);
+  const [fileComments, setFileComments] = useState<Record<string, Item[]>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [vault, setVault] = useState<Item[]>([]);
   const [portal, setPortal] = useState<Portal>({ clients: [], projects: [], approvals: [] });
   const [audit, setAudit] = useState<Item[]>([]);
@@ -124,7 +126,9 @@ export default function App() {
     try { const data = await api("/api/vault/" + id + "/reveal"); setRevealed(old => ({ ...old, [id]: data.secret })); }
     catch (x) { setError(x instanceof Error ? x.message : "Não foi possível revelar."); }
   }
-  async function loadFileComments(id: string) { try { const rows = await api("/api/files/" + id + "/comments"); setFileComments(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar comentários."); } }\n  async function addFileComment(id: string) { const body = commentDrafts[id]?.trim(); if (!body) return; try { await api("/api/files/" + id + "/comments", { method: "POST", body: JSON.stringify({ body }) }); setCommentDrafts(old => ({ ...old, [id]: "" })); await loadFileComments(id); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao comentar arquivo."); } }\n  async function uploadFile(e: FormEvent) {
+  async function loadFileComments(id: string) { try { const rows = await api("/api/files/" + id + "/comments"); setFileComments(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar comentários."); } }
+  async function addFileComment(id: string) { const body = commentDrafts[id]?.trim(); if (!body) return; try { await api("/api/files/" + id + "/comments", { method: "POST", body: JSON.stringify({ body }) }); setCommentDrafts(old => ({ ...old, [id]: "" })); await loadFileComments(id); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao comentar arquivo."); } }
+  async function uploadFile(e: FormEvent) {
     e.preventDefault(); if (!upload) return;
     const data = new FormData(); data.set("file", upload);
     try { await api("/api/files", { method: "POST", body: data }); setUpload(null); await refresh(); setMessage("Arquivo armazenado localmente."); }
