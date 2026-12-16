@@ -22,7 +22,7 @@ function matchesFileSignature(type: string, bytes: Buffer) {
 }
 export const fileRoutes = new Hono();
 fileRoutes.use("*", requireAuth);
-fileRoutes.get("/", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(storedFiles).where(eq(storedFiles.organizationId, c.get("auth").organizationId)).orderBy(desc(storedFiles.createdAt))));
+fileRoutes.get("/", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select({ id: storedFiles.id, projectId: storedFiles.projectId, originalName: storedFiles.originalName, mimeType: storedFiles.mimeType, sizeBytes: storedFiles.sizeBytes, createdAt: storedFiles.createdAt }).from(storedFiles).where(eq(storedFiles.organizationId, c.get("auth").organizationId)).orderBy(desc(storedFiles.createdAt))));
 fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   const form = await c.req.formData();
   const file = form.get("file");
@@ -46,7 +46,7 @@ fileRoutes.get("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const orgId = c.get("auth").organizationId, id = c.req.param("id");
   const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
   if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
-  return c.json(await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, id), eq(fileVersions.organizationId, orgId))).orderBy(desc(fileVersions.createdAt)));
+  return c.json(await db.select({ id: fileVersions.id, versionNumber: fileVersions.versionNumber, createdAt: fileVersions.createdAt }).from(fileVersions).where(and(eq(fileVersions.fileId, id), eq(fileVersions.organizationId, orgId))).orderBy(desc(fileVersions.createdAt)));
 });
 fileRoutes.get("/:id/versions/:versionId/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const orgId = c.get("auth").organizationId, fileId = c.req.param("id");
