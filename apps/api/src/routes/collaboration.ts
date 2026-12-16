@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { db } from "../db/client.js";
-import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs } from "../db/schema.js";
+import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs, clientPortalAccess, clients } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 import { encryptSecret, decryptSecret } from "../security/crypto.js";
@@ -20,12 +20,16 @@ collaborationRoutes.post("/invitations/accept", async c => {
   if (!user) [user] = await db.insert(users).values({ email, name: p.data.name, passwordHash: await argon2.hash(p.data.password, { type: argon2.argon2id }) }).returning();
   const [membership] = await db.select().from(memberships).where(and(eq(memberships.userId, user.id), eq(memberships.organizationId, invite.organizationId))).limit(1);
   if (!membership) await db.insert(memberships).values({ userId: user.id, organizationId: invite.organizationId, role: invite.role });
+  if (invite.clientId) {
+    const [access] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.clientId, invite.clientId), eq(clientPortalAccess.userId, user.id))).limit(1);
+    if (!access) await db.insert(clientPortalAccess).values({ organizationId: invite.organizationId, clientId: invite.clientId, userId: user.id });
+  }
   await db.update(invitations).set({ acceptedAt: new Date() }).where(eq(invitations.id, invite.id));
   return c.json({ message: "Convite aceito. Faça login." });
 });
 collaborationRoutes.use("*", requireAuth);
 collaborationRoutes.post("/invitations", allowRoles("ADMIN"), async c => {
-  const p = z.object({ email: z.string().email().max(254), role: z.enum(["EQUIPE", "CLIENTE"]) }).safeParse(await c.req.json().catch(() => null));
+  const p = z.object({ email: z.string().email().max(254), role: z.enum(["EQUIPE", "CLIENTE"]), clientId: z.string().uuid().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Dados inválidos" }, 400);
   const token = randomBytes(32).toString("base64url");
   const [invite] = await db.insert(invitations).values({ organizationId: c.get("auth").organizationId, email: p.data.email.toLowerCase(), role: p.data.role, tokenHash: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 7 * 86400000) }).returning({ id: invitations.id, email: invitations.email, expiresAt: invitations.expiresAt });
@@ -76,6 +80,37 @@ collaborationRoutes.patch("/notifications/:id/read", async c => {
   const [item] = await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.id, c.req.param("id")), eq(notifications.organizationId, c.get("auth").organizationId), eq(notifications.userId, c.get("auth").userId))).returning();
   if (!item) return c.json({ error: "Notificação não encontrada" }, 404);
   return c.json(item);
+});
+
+collaborationRoutes.get("/portal", async c => {
+  const auth = c.get("auth");
+  if (auth.role !== "CLIENTE") return c.json({ error: "Portal exclusivo para clientes" }, 403);
+  const access = await db.select({ clientId: clientPortalAccess.clientId }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId)));
+  if (!access.length) return c.json({ clients: [], projects: [], approvals: [] });
+  const ids = access.map(x => x.clientId);
+  const clientRows = await db.select().from(clients).where(and(eq(clients.organizationId, auth.organizationId)));
+  const visibleClients = clientRows.filter(x => ids.includes(x.id));
+  const projectRows = await db.select().from(projects).where(eq(projects.organizationId, auth.organizationId));
+  const visibleProjects = projectRows.filter(x => x.clientId && ids.includes(x.clientId));
+  const approvalRows = await db.select().from(approvals).where(eq(approvals.organizationId, auth.organizationId));
+  const visibleApprovals = approvalRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
+  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals });
+});
+collaborationRoutes.post("/portal/approvals/:id/respond", async c => {
+  const auth = c.get("auth");
+  if (auth.role !== "CLIENTE") return c.json({ error: "Portal exclusivo para clientes" }, 403);
+  const p = z.object({ response: z.enum(["APPROVED", "CHANGES_REQUESTED"]), message: z.string().max(3000).optional() }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Resposta inválida" }, 400);
+  const access = await db.select({ clientId: clientPortalAccess.clientId }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId)));
+  if (!access.length) return c.json({ error: "Sem acesso a clientes" }, 403);
+  const projectsForClient = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.organizationId, auth.organizationId)));
+  const projectIds = projectsForClient.map(x => x.id);
+  const [approval] = await db.select().from(approvals).where(and(eq(approvals.id, c.req.param("id")), eq(approvals.organizationId, auth.organizationId))).limit(1);
+  if (!approval || !approval.projectId || !projectIds.includes(approval.projectId)) return c.json({ error: "Aprovação não encontrada" }, 404);
+  const [project] = await db.select().from(projects).where(and(eq(projects.id, approval.projectId), eq(projects.organizationId, auth.organizationId))).limit(1);
+  if (!project?.clientId || !access.some(x => x.clientId === project.clientId)) return c.json({ error: "Aprovação fora do seu acesso" }, 403);
+  const [updated] = await db.update(approvals).set({ clientResponse: p.data.response + (p.data.message ? ": " + p.data.message : ""), clientRespondedAt: new Date() }).where(and(eq(approvals.id, approval.id), eq(approvals.organizationId, auth.organizationId))).returning();
+  return c.json(updated);
 });
 collaborationRoutes.get("/vault", allowRoles("ADMIN"), async c => c.json(await db.select({ id: credentialVault.id, label: credentialVault.label, username: credentialVault.username, createdAt: credentialVault.createdAt }).from(credentialVault).where(eq(credentialVault.organizationId, c.get("auth").organizationId)).orderBy(desc(credentialVault.createdAt))));
 collaborationRoutes.post("/vault", allowRoles("ADMIN"), async c => {
