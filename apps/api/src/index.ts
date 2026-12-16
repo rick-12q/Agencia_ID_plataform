@@ -16,7 +16,7 @@ app.use("*", cors({ origin: config.APP_ORIGIN, credentials: true, allowMethods: 
 app.get("/health", async c => { try { await db.execute(sql`select 1`); return c.json({ status: "ok", database: "connected" }); } catch { return c.json({ status: "degraded", database: "unavailable" }, 503); } });
 app.use("/auth/*", authRateLimit);
 app.route("/auth", authRoutes);
-app.route("/api", publicCollaborationRoutes);
+app.route("/public", publicCollaborationRoutes);
 app.route("/api", workspaceRoutes);
 app.route("/api", collaborationRoutes);
 app.route("/api/files", fileRoutes);
