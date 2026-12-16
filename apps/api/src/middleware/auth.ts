@@ -8,7 +8,7 @@ declare module "hono" { interface ContextVariableMap { auth: AuthContext } }
 export const requireAuth = createMiddleware(async (c, next) => {
   const raw = c.req.header("Cookie")?.split(";").map(x => x.trim()).find(x => x.startsWith("id_session="))?.slice(11);
   if (!raw) return c.json({ error: "Não autenticado" }, 401);
-  const tokenHash = createHash("sha256").update(decodeURIComponent(raw)).digest("hex");
+  const tokenHash = createHash("sha256").update(raw).digest("hex");
   const [session] = await db.select().from(sessions).where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date()))).limit(1);
   if (!session) return c.json({ error: "Sessão inválida ou expirada" }, 401);
   const [user] = await db.select().from(users).where(and(eq(users.id, session.userId), eq(users.active, true))).limit(1);
