@@ -51,6 +51,7 @@ collaborationRoutes.post("/calendar", allowRoles("ADMIN", "EQUIPE"), async c => 
   const p = z.object({ title: z.string().min(2).max(180), description: z.string().max(5000).optional(), startsAt: z.string().datetime(), endsAt: z.string().datetime().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Dados inválidos" }, 400);
   const [event] = await db.insert(calendarEvents).values({ ...p.data, startsAt: new Date(p.data.startsAt), endsAt: p.data.endsAt ? new Date(p.data.endsAt) : undefined, organizationId: c.get("auth").organizationId, createdBy: c.get("auth").userId }).returning();
+  await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "calendar.event.created", resourceType: "calendar_event", resourceId: event.id });
   return c.json(event, 201);
 });
 collaborationRoutes.get("/approvals", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(approvals).where(eq(approvals.organizationId, c.get("auth").organizationId)).orderBy(desc(approvals.createdAt))));
@@ -60,6 +61,7 @@ collaborationRoutes.post("/approvals", allowRoles("ADMIN", "EQUIPE"), async c =>
   const orgId = c.get("auth").organizationId;
   if (p.data.projectId) { const [project] = await db.select().from(projects).where(and(eq(projects.id, p.data.projectId), eq(projects.organizationId, orgId))).limit(1); if (!project) return c.json({ error: "Projeto não encontrado" }, 404); }
   const [item] = await db.insert(approvals).values({ ...p.data, organizationId: orgId, requestedBy: c.get("auth").userId }).returning();
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "approval.created", resourceType: "approval", resourceId: item.id });
   return c.json(item, 201);
 });
 collaborationRoutes.patch("/approvals/:id", allowRoles("ADMIN"), async c => {
@@ -83,6 +85,7 @@ collaborationRoutes.post("/tasks/:id/comments", allowRoles("ADMIN", "EQUIPE"), a
   const [task] = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.id, taskId), eq(tasks.organizationId, orgId))).limit(1);
   if (!task) return c.json({ error: "Tarefa não encontrada" }, 404);
   const [comment] = await db.insert(taskComments).values({ organizationId: orgId, taskId, authorId: c.get("auth").userId, body: p.data.body }).returning();
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "task.comment.created", resourceType: "task_comment", resourceId: comment.id });
   return c.json(comment, 201);
 });
 collaborationRoutes.get("/notifications", async c => c.json(await db.select().from(notifications).where(and(eq(notifications.organizationId, c.get("auth").organizationId), eq(notifications.userId, c.get("auth").userId))).orderBy(desc(notifications.createdAt))));
