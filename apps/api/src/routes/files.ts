@@ -1,0 +1,60 @@
+import { Hono } from "hono";
+import { and, desc, eq } from "drizzle-orm";
+import { randomUUID, createHash } from "node:crypto";
+import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
+import { join, basename } from "node:path";
+import { db } from "../db/client.js";
+import { fileVersions, mediaComments, storedFiles } from "../db/schema.js";
+import { requireAuth } from "../middleware/auth.js";
+import { allowRoles } from "../middleware/permissions.js";
+const root = join(process.cwd(), "storage", "uploads");
+const maxBytes = 15 * 1024 * 1024;
+const allowed = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf", "video/mp4", "video/webm"]);
+export const fileRoutes = new Hono();
+fileRoutes.use("*", requireAuth);
+fileRoutes.get("/", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(storedFiles).where(eq(storedFiles.organizationId, c.get("auth").organizationId)).orderBy(desc(storedFiles.createdAt))));
+fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const form = await c.req.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return c.json({ error: "Arquivo obrigatório" }, 400);
+  if (file.size < 1 || file.size > maxBytes) return c.json({ error: "O arquivo deve ter até 15 MB" }, 413);
+  if (!allowed.has(file.type)) return c.json({ error: "Tipo de arquivo não permitido" }, 415);
+  const id = randomUUID(), key = c.get("auth").organizationId + "/" + id;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
+  await writeFile(join(root, key.split("/")[1]), bytes, { flag: "wx" });
+  const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
+  return c.json(item, 201);
+});
+fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
+  if (!item) return c.json({ error: "Arquivo não encontrado" }, 404);
+  try { const bytes = await readFile(join(root, item.storageKey)); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+});
+fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const form = await c.req.formData(), file = form.get("file");
+  if (!(file instanceof File) || file.size < 1 || file.size > maxBytes || !allowed.has(file.type)) return c.json({ error: "Arquivo inválido ou acima de 15 MB" }, 400);
+  const orgId = c.get("auth").organizationId;
+  const [original] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, orgId))).limit(1);
+  if (!original) return c.json({ error: "Arquivo não encontrado" }, 404);
+  const id = randomUUID(), key = orgId + "/" + id, bytes = Buffer.from(await file.arrayBuffer());
+  await writeFile(join(root, id), bytes, { flag: "wx" });
+  const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
+  const [version] = await db.insert(fileVersions).values({ organizationId: orgId, fileId: original.id, versionNumber: String(existing.length + 2), storageKey: key, createdBy: c.get("auth").userId }).returning();
+  return c.json(version, 201);
+});
+fileRoutes.get("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const orgId = c.get("auth").organizationId, id = c.req.param("id");
+  const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
+  if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
+  return c.json(await db.select().from(mediaComments).where(and(eq(mediaComments.fileId, id), eq(mediaComments.organizationId, orgId))).orderBy(mediaComments.createdAt));
+});
+fileRoutes.post("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const p = (await c.req.json().catch(() => null)) as { body?: unknown; timestampSeconds?: unknown; xPercent?: unknown; yPercent?: unknown } | null;
+  if (!p || typeof p.body !== "string" || p.body.trim().length < 1 || p.body.length > 5000) return c.json({ error: "Comentário inválido" }, 400);
+  const orgId = c.get("auth").organizationId, id = c.req.param("id");
+  const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
+  if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
+  const [comment] = await db.insert(mediaComments).values({ organizationId: orgId, fileId: id, authorId: c.get("auth").userId, body: p.body.trim(), timestampSeconds: typeof p.timestampSeconds === "string" ? p.timestampSeconds : undefined, xPercent: typeof p.xPercent === "string" ? p.xPercent : undefined, yPercent: typeof p.yPercent === "string" ? p.yPercent : undefined }).returning();
+  return c.json(comment, 201);
+});
