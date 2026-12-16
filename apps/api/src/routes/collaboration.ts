@@ -115,15 +115,15 @@ collaborationRoutes.get("/portal", async c => {
   const ids = access.map(x => x.clientId);
   const clientRows = await db.select().from(clients).where(and(eq(clients.organizationId, auth.organizationId)));
   const visibleClients = clientRows.filter(x => ids.includes(x.id));
-  const projectRows = await db.select().from(projects).where(eq(projects.organizationId, auth.organizationId));
+  const projectRows = await db.select({ id: projects.id, clientId: projects.clientId, name: projects.name, description: projects.description, status: projects.status, createdAt: projects.createdAt }).from(projects).where(eq(projects.organizationId, auth.organizationId));
   const visibleProjects = projectRows.filter(x => x.clientId && ids.includes(x.clientId));
-  const approvalRows = await db.select().from(approvals).where(eq(approvals.organizationId, auth.organizationId));
+  const approvalRows = await db.select({ id: approvals.id, projectId: approvals.projectId, title: approvals.title, description: approvals.description, status: approvals.status, clientResponse: approvals.clientResponse, createdAt: approvals.createdAt }).from(approvals).where(eq(approvals.organizationId, auth.organizationId));
   const visibleApprovals = approvalRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
   const fileRows = await db.select({ id: storedFiles.id, projectId: storedFiles.projectId, originalName: storedFiles.originalName, mimeType: storedFiles.mimeType, sizeBytes: storedFiles.sizeBytes, createdAt: storedFiles.createdAt }).from(storedFiles).where(eq(storedFiles.organizationId, auth.organizationId));
   const visibleFiles = fileRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
-  const requestRows = await db.select().from(clientRequests).where(eq(clientRequests.organizationId, auth.organizationId));
+  const requestRows = await db.select({ id: clientRequests.id, clientId: clientRequests.clientId, title: clientRequests.title, description: clientRequests.description, status: clientRequests.status, staffResponse: clientRequests.staffResponse, createdAt: clientRequests.createdAt }).from(clientRequests).where(eq(clientRequests.organizationId, auth.organizationId));
   const visibleRequests = requestRows.filter(x => ids.includes(x.clientId));
-  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals, requests: visibleRequests, files: visibleFiles });
+  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects.map(({ clientId: _clientId, ...item }) => item), approvals: visibleApprovals, requests: visibleRequests.map(({ clientId: _clientId, ...item }) => item), files: visibleFiles });
 });
 
 collaborationRoutes.post("/portal/requests", async c => {
