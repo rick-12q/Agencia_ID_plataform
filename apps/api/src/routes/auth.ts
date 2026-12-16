@@ -52,7 +52,7 @@ authRoutes.post("/login", async c => {
 });
 authRoutes.post("/logout", async c => {
   const token = c.req.header("Cookie")?.split(";").map(x => x.trim()).find(x => x.startsWith("id_session="))?.slice(11);
-  if (token) await db.delete(sessions).where(eq(sessions.tokenHash, createHash("sha256").update(decodeURIComponent(token)).digest("hex")));
+  if (token) await db.delete(sessions).where(eq(sessions.tokenHash, createHash("sha256").update(token).digest("hex")));
   c.header("Set-Cookie", "id_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
   return c.json({ message: "Sessão encerrada" });
 });
