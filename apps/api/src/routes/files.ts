@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { and, desc, eq } from "drizzle-orm";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { db } from "../db/client.js";
 import { fileVersions, mediaComments, storedFiles } from "../db/schema.js";
@@ -22,7 +22,7 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   const id = randomUUID(), key = c.get("auth").organizationId + "/" + id;
   const bytes = Buffer.from(await file.arrayBuffer());
   await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
-  await writeFile(join(root, key.split("/")[1]), bytes, { flag: "wx" });
+  await writeFile(join(root, key), bytes, { flag: "wx" });
   const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
   return c.json(item, 201);
 });
