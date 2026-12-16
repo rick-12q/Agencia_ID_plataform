@@ -27,3 +27,5 @@ textarea{font:inherit;padding:10px 12px;border:1px solid #35485c;background:#101
 .invite-link{overflow-wrap:anywhere;padding:10px;background:#101a29;border:1px solid #35485c;border-radius:8px;color:#7dd3c7;font-size:12px}
 
 .version-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 0}
+
+.marker-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.marker-fields input{min-width:0}@media(max-width:600px){.marker-fields{grid-template-columns:1fr}}
