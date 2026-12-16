@@ -37,7 +37,8 @@ export default function App() {
   const [value, setValue] = useState("");
   const [dateValue, setDateValue] = useState("");
   const [projectClientId, setProjectClientId] = useState("");
-  const [taskProjectId, setTaskProjectId] = useState("");\n  const [taskDueAt, setTaskDueAt] = useState("");
+  const [taskProjectId, setTaskProjectId] = useState("");
+  const [taskDueAt, setTaskDueAt] = useState("");
   const [clientContact, setClientContact] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [clientWhatsapp, setClientWhatsapp] = useState("");
