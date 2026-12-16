@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: id-platform-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: id_platform
+      POSTGRES_USER: id_local
+      POSTGRES_PASSWORD: local_only_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - id_platform_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U id_local -d id_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  id_platform_data:
