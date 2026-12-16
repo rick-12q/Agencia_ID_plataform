@@ -8,6 +8,6 @@ const envSchema = z.object({
   APP_ORIGIN: z.string().url().default("http://localhost:5173")
 });
 export const config = envSchema.parse(process.env);
-if (config.NODE_ENV === "production" && (config.SESSION_SECRET.startsWith("local-") || config.CREDENTIALS_ENCRYPTION_KEY.startsWith("local-"))) {
+if (config.NODE_ENV === "production" && (config.SESSION_SECRET.startsWith("local-") || config.CREDENTIALS_ENCRYPTION_KEY.startsWith("local-") || config.SESSION_SECRET.startsWith("replace-") || config.CREDENTIALS_ENCRYPTION_KEY.startsWith("replace-"))) {
   throw new Error("Production requires unique secrets from environment variables.");
 }
