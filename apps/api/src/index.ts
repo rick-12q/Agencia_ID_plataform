@@ -23,4 +23,4 @@ app.route("/api", collaborationRoutes);
 app.route("/api/files", fileRoutes);
 app.notFound(c => c.json({ error: "Rota não encontrada" }, 404));
 app.onError((error, c) => { console.error(error); return c.json({ error: "Erro interno" }, 500); });
-serve({ fetch: app.fetch, port: config.API_PORT }, info => console.log(`API disponível em http://localhost:${info.port}`));
+serve({ fetch: app.fetch, port: config.API_PORT, hostname: "localhost" }, info => console.log(`API disponível em http://localhost:${info.port}`));
