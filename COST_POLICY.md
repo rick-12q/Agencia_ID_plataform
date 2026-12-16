@@ -1,4 +1,4 @@
-# Política de custo zero — AGENCY HUB
+# Política de custo zero — Plataforma ID
 
 **Orçamento autorizado: R$ 0,00.** Esta política prevalece sobre conveniência técnica.
 
