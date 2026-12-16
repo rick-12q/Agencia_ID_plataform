@@ -14,8 +14,9 @@ Atualizado em: 2026-12-16
 - [x] Controles de origem, cabeçalhos de segurança e limitação simples de tentativas.
 - [x] Clientes, projetos, tarefas e quadro Kanban com mudança de status.
 - [x] Agenda, comentários de tarefas, aprovações internas e resposta do cliente no portal.
+- [x] Solicitações de serviço do cliente com resposta da equipe e notificação interna.
 - [x] Convites com token de uso único e expiração, sem e-mail automático.
-- [x] Portal inicial de cliente com associação explícita a registros de cliente.
+- [x] Portal inicial de cliente com associação explícita a registros de cliente, solicitações, aprovações e arquivos compartilhados.
 - [x] Upload local limitado a 15 MB, validação de assinatura, download, versões e comentários visuais/temporais por API.
 - [x] Cofre de credenciais com AES-256-GCM e registro de auditoria ao revelar segredos.
 - [x] Notificações internas e marcação de leitura.
