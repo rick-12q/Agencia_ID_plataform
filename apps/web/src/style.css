@@ -20,3 +20,6 @@
 @media(max-width:900px){.kanban{grid-template-columns:repeat(4,210px)}}
 
 .member-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.member-row>div{flex:1;min-width:160px}.member-row select{padding:8px;background:#101a29;border:1px solid #35485c;border-radius:8px;color:#e9eff5}
+
+.file-comments{display:grid;gap:8px;padding:12px;background:#121e2d;border-radius:9px;margin-top:10px}.file-comments p{margin:0;padding:7px 0;border-bottom:1px solid #2b3d50;color:#cbd8e3;font-size:12px}.file-comments input{padding:9px;background:#101a29;border:1px solid #35485c;border-radius:7px;color:#e9eff5}
+textarea{font:inherit;padding:10px 12px;border:1px solid #35485c;background:#101a29;color:#e9eff5;border-radius:8px;resize:vertical}
