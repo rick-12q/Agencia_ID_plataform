@@ -82,6 +82,7 @@ collaborationRoutes.patch("/approvals/:id", allowRoles("ADMIN"), async c => {
   const orgId = c.get("auth").organizationId;
   const [item] = await db.update(approvals).set({ status: p.data.status, decidedBy: c.get("auth").userId, decidedAt: new Date(), decisionNote: p.data.decisionNote }).where(and(eq(approvals.id, c.req.param("id")), eq(approvals.organizationId, orgId))).returning();
   if (!item) return c.json({ error: "Solicitação não encontrada" }, 404);
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "approval.decided", resourceType: "approval", resourceId: item.id });
   return c.json(item);
 });
 collaborationRoutes.get("/tasks/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
@@ -151,6 +152,7 @@ collaborationRoutes.post("/portal/approvals/:id/respond", async c => {
   const [project] = await db.select().from(projects).where(and(eq(projects.id, approval.projectId), eq(projects.organizationId, auth.organizationId))).limit(1);
   if (!project?.clientId || !access.some(x => x.clientId === project.clientId)) return c.json({ error: "Aprovação fora do seu acesso" }, 403);
   const [updated] = await db.update(approvals).set({ clientResponse: p.data.response + (p.data.message ? ": " + p.data.message : ""), clientRespondedAt: new Date() }).where(and(eq(approvals.id, approval.id), eq(approvals.organizationId, auth.organizationId))).returning();
+  await db.insert(auditLogs).values({ organizationId: auth.organizationId, actorUserId: auth.userId, action: "approval.client_responded", resourceType: "approval", resourceId: approval.id });
   return c.json(updated);
 });
 collaborationRoutes.get("/vault", allowRoles("ADMIN"), async c => c.json(await db.select({ id: credentialVault.id, label: credentialVault.label, username: credentialVault.username, createdAt: credentialVault.createdAt }).from(credentialVault).where(eq(credentialVault.organizationId, c.get("auth").organizationId)).orderBy(desc(credentialVault.createdAt))));
