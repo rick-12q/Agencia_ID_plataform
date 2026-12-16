@@ -70,7 +70,7 @@ export const taskComments = pgTable("task_comments", {
 export const approvals = pgTable("approvals", {
   id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
   projectId: uuid("project_id").references(() => projects.id), requestedBy: uuid("requested_by").references(() => users.id).notNull(),
-  title: varchar("title", { length: 180 }).notNull(), description: text("description"),
+  title: varchar("title", { length: 180 }).notNull(), description: text("description"), decisionNote: text("decision_note"),
   status: varchar("status", { length: 24 }).default("PENDING").notNull(), decidedBy: uuid("decided_by").references(() => users.id),
   decidedAt: timestamp("decided_at"), createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("approvals_org_idx").on(t.organizationId)]);
