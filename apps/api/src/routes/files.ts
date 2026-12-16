@@ -36,7 +36,7 @@ fileRoutes.get("/:id/versions/:versionId/download", allowRoles("ADMIN", "EQUIPE"
   const orgId = c.get("auth").organizationId, fileId = c.req.param("id");
   const [version] = await db.select().from(fileVersions).where(and(eq(fileVersions.id, c.req.param("versionId")), eq(fileVersions.fileId, fileId), eq(fileVersions.organizationId, orgId))).limit(1);
   if (!version) return c.json({ error: "Versão não encontrada" }, 404);
-  try { const bytes = await readFile(join(root, version.storageKey)); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+  try { const bytes = await readFile(join(root, version.storageKey)); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
 });
 fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
