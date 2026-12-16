@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { db } from "../db/client.js";
-import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs, clientPortalAccess, clients, clientRequests } from "../db/schema.js";
+import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs, clientPortalAccess, clients, clientRequests, storedFiles } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 import { encryptSecret, decryptSecret } from "../security/crypto.js";
@@ -119,9 +119,11 @@ collaborationRoutes.get("/portal", async c => {
   const visibleProjects = projectRows.filter(x => x.clientId && ids.includes(x.clientId));
   const approvalRows = await db.select().from(approvals).where(eq(approvals.organizationId, auth.organizationId));
   const visibleApprovals = approvalRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
+  const fileRows = await db.select({ id: storedFiles.id, projectId: storedFiles.projectId, originalName: storedFiles.originalName, mimeType: storedFiles.mimeType, sizeBytes: storedFiles.sizeBytes, createdAt: storedFiles.createdAt }).from(storedFiles).where(eq(storedFiles.organizationId, auth.organizationId));
+  const visibleFiles = fileRows.filter(x => x.projectId && visibleProjects.some(p => p.id === x.projectId));
   const requestRows = await db.select().from(clientRequests).where(eq(clientRequests.organizationId, auth.organizationId));
   const visibleRequests = requestRows.filter(x => ids.includes(x.clientId));
-  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals, requests: visibleRequests });
+  return c.json({ clients: visibleClients.map(({ notes: _notes, ...item }) => item), projects: visibleProjects, approvals: visibleApprovals, requests: visibleRequests, files: visibleFiles });
 });
 
 collaborationRoutes.post("/portal/requests", async c => {
