@@ -4,7 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { db } from "../db/client.js";
-import { fileVersions, mediaComments, storedFiles } from "../db/schema.js";
+import { fileVersions, mediaComments, storedFiles, auditLogs } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 const root = join(process.cwd(), "storage", "uploads");
@@ -24,6 +24,7 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
   await writeFile(join(root, key), bytes, { flag: "wx" });
   const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
+  await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "file.uploaded", resourceType: "file", resourceId: item.id });
   return c.json(item, 201);
 });
 fileRoutes.get("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
@@ -54,6 +55,7 @@ fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   await writeFile(join(root, key), bytes, { flag: "wx" });
   const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
   const [version] = await db.insert(fileVersions).values({ organizationId: orgId, fileId: original.id, versionNumber: String(existing.length + 2), storageKey: key, createdBy: c.get("auth").userId }).returning();
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "file.version.created", resourceType: "file_version", resourceId: version.id });
   return c.json(version, 201);
 });
 fileRoutes.get("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
@@ -69,5 +71,6 @@ fileRoutes.post("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
   if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
   const [comment] = await db.insert(mediaComments).values({ organizationId: orgId, fileId: id, authorId: c.get("auth").userId, body: p.body.trim(), timestampSeconds: typeof p.timestampSeconds === "string" ? p.timestampSeconds : undefined, xPercent: typeof p.xPercent === "string" ? p.xPercent : undefined, yPercent: typeof p.yPercent === "string" ? p.yPercent : undefined }).returning();
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "media.comment.created", resourceType: "media_comment", resourceId: comment.id });
   return c.json(comment, 201);
 });
