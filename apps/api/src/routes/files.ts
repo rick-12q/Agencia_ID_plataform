@@ -10,6 +10,15 @@ import { allowRoles } from "../middleware/permissions.js";
 const root = join(process.cwd(), "storage", "uploads");
 const maxBytes = 15 * 1024 * 1024;
 const allowed = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf", "video/mp4", "video/webm"]);
+function matchesFileSignature(type: string, bytes: Buffer) {
+  if (type === "image/jpeg") return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (type === "image/webp") return bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+  if (type === "application/pdf") return bytes.toString("ascii", 0, 5) === "%PDF-";
+  if (type === "video/mp4") return bytes.toString("ascii", 4, 8) === "ftyp";
+  if (type === "video/webm") return bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  return false;
+}
 export const fileRoutes = new Hono();
 fileRoutes.use("*", requireAuth);
 fileRoutes.get("/", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(storedFiles).where(eq(storedFiles.organizationId, c.get("auth").organizationId)).orderBy(desc(storedFiles.createdAt))));
@@ -21,6 +30,7 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   if (!allowed.has(file.type)) return c.json({ error: "Tipo de arquivo não permitido" }, 415);
   const id = randomUUID(), key = c.get("auth").organizationId + "/" + id;
   const bytes = Buffer.from(await file.arrayBuffer());
+  if (!matchesFileSignature(file.type, bytes)) return c.json({ error: "O conteúdo do arquivo não corresponde ao tipo declarado" }, 415);
   await mkdir(join(root, c.get("auth").organizationId), { recursive: true });
   await writeFile(join(root, key), bytes, { flag: "wx" });
   const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
@@ -51,6 +61,7 @@ fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [original] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, orgId))).limit(1);
   if (!original) return c.json({ error: "Arquivo não encontrado" }, 404);
   const id = randomUUID(), key = orgId + "/" + id, bytes = Buffer.from(await file.arrayBuffer());
+  if (!matchesFileSignature(file.type, bytes)) return c.json({ error: "O conteúdo do arquivo não corresponde ao tipo declarado" }, 415);
   await mkdir(join(root, orgId), { recursive: true });
   await writeFile(join(root, key), bytes, { flag: "wx" });
   const existing = await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, original.id), eq(fileVersions.organizationId, orgId)));
