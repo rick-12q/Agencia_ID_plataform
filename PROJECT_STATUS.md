@@ -17,7 +17,8 @@ Atualizado em: 2026-12-16
 - [x] Solicitações de serviço do cliente com resposta da equipe e notificação interna.
 - [x] Convites com token de uso único e expiração, sem e-mail automático.
 - [x] Portal inicial de cliente com associação explícita a registros de cliente, solicitações, aprovações e arquivos compartilhados.
-- [x] Upload local limitado a 15 MB, validação de assinatura, download, versões e comentários visuais/temporais por API.
+- [x] Adaptador de armazenamento local substituível, upload limitado a 15 MB, validação de assinatura, download, versões e comentários visuais/temporais por API.
+- [x] Interface inicial para upload por projeto, histórico de versões e comentários em tarefas/arquivos.
 - [x] Cofre de credenciais com AES-256-GCM e registro de auditoria ao revelar segredos.
 - [x] Notificações internas e marcação de leitura.
 - [x] Gestão administrativa de membros, papéis, remoção de acesso e redefinição de senha.
@@ -34,7 +35,7 @@ Atualizado em: 2026-12-16
 - [ ] Criar testes de integração para autenticação, isolamento multi-tenant, papéis e portal de clientes.
 - [ ] Fazer revisão de segurança independente, incluindo rate limiting distribuído, CSRF/origin, uploads, gestão de segredos e sessões.
 - [ ] Completar fluxos de CRUD, atribuição de tarefas, filtros, pesquisa e paginação.
-- [ ] Completar a interface de comentários em arquivos/vídeos, histórico de versões e aprovações.
+- [ ] Completar a interface de comentários temporais/visuais em vídeos e imagens e downloads de versões anteriores.
 - [ ] Completar gestão de solicitações LGPD e procedimento seguro de exclusão/exportação.
 - [ ] Documentar backup e restauração do PostgreSQL e dos arquivos locais.
 - [ ] Revisar acessibilidade, responsividade e fluxos de erro da interface.
