@@ -23,7 +23,7 @@ Atualizado em: 2026-12-16
 - [x] Gestão administrativa de membros, papéis, remoção de acesso e redefinição de senha.
 - [x] Relatórios operacionais sem métricas financeiras.
 - [x] Exportação de dados pessoais e registro de solicitações LGPD.
-- [x] Testes unitários iniciais para criptografia e validação.
+- [x] Testes unitários iniciais para criptografia, validação, permissões e middleware de segurança.
 - [x] Política de custo zero e exclusão explícita de gastos, faturamento, cobrança e assinaturas.
 
 ## Ainda pendente antes de considerar pronto para teste funcional completo
