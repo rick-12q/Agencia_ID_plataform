@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
@@ -76,12 +77,12 @@ fileRoutes.get("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
   return c.json(await db.select().from(mediaComments).where(and(eq(mediaComments.fileId, id), eq(mediaComments.organizationId, orgId))).orderBy(mediaComments.createdAt));
 });
 fileRoutes.post("/:id/comments", allowRoles("ADMIN", "EQUIPE"), async c => {
-  const p = (await c.req.json().catch(() => null)) as { body?: unknown; timestampSeconds?: unknown; xPercent?: unknown; yPercent?: unknown } | null;
-  if (!p || typeof p.body !== "string" || p.body.trim().length < 1 || p.body.length > 5000) return c.json({ error: "Comentário inválido" }, 400);
+  const p = z.object({ body: z.string().trim().min(1).max(5000), timestampSeconds: z.coerce.number().min(0).optional(), xPercent: z.coerce.number().min(0).max(100).optional(), yPercent: z.coerce.number().min(0).max(100).optional() }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Comentário ou posição inválida" }, 400);
   const orgId = c.get("auth").organizationId, id = c.req.param("id");
   const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
   if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
-  const [comment] = await db.insert(mediaComments).values({ organizationId: orgId, fileId: id, authorId: c.get("auth").userId, body: p.body.trim(), timestampSeconds: typeof p.timestampSeconds === "string" ? p.timestampSeconds : undefined, xPercent: typeof p.xPercent === "string" ? p.xPercent : undefined, yPercent: typeof p.yPercent === "string" ? p.yPercent : undefined }).returning();
+  const [comment] = await db.insert(mediaComments).values({ organizationId: orgId, fileId: id, authorId: c.get("auth").userId, body: p.data.body, timestampSeconds: p.data.timestampSeconds === undefined ? undefined : String(p.data.timestampSeconds), xPercent: p.data.xPercent === undefined ? undefined : String(p.data.xPercent), yPercent: p.data.yPercent === undefined ? undefined : String(p.data.yPercent) }).returning();
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "media.comment.created", resourceType: "media_comment", resourceId: comment.id });
   return c.json(comment, 201);
 });
