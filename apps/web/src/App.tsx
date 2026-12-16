@@ -128,8 +128,10 @@ export default function App() {
     e.preventDefault(); setError(""); setMessage("");
     try {
       const data = await api("/api/invitations", { method: "POST", body: JSON.stringify({ email: inviteEmail, role: inviteRole, ...(inviteRole === "CLIENTE" && inviteClient ? { clientId: inviteClient } : {}) }) });
-      await navigator.clipboard.writeText(window.location.origin + window.location.pathname + "?invite=" + encodeURIComponent(data.token));
-      setMessage("Convite criado. O link de convite foi copiado; envie-o manualmente por um canal seguro.");
+      const link = window.location.origin + window.location.pathname + "?invite=" + encodeURIComponent(data.token);
+      setInviteLink(link);
+      try { await navigator.clipboard.writeText(link); setMessage("Convite criado e copiado. Se necessário, copie também o link exibido abaixo."); }
+      catch { setMessage("Convite criado. Copie o link exibido abaixo e envie-o manualmente por um canal seguro."); }
       setInviteEmail(""); setInviteClient("");
     } catch (x) { setError(x instanceof Error ? x.message : "Erro ao criar convite."); }
   }
