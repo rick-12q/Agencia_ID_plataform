@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { clients, projects, tasks, notifications, auditLogs } from "../db/schema.js";
+import { clients, projects, tasks, auditLogs } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 export const workspaceRoutes = new Hono();
@@ -31,6 +31,15 @@ workspaceRoutes.post("/projects", allowRoles("ADMIN", "EQUIPE"), async c => {
   return c.json(project, 201);
 });
 workspaceRoutes.get("/tasks", allowRoles("ADMIN", "EQUIPE"), async c => c.json(await db.select().from(tasks).where(eq(tasks.organizationId, c.get("auth").organizationId)).orderBy(desc(tasks.createdAt))));
+workspaceRoutes.patch("/tasks/:id/status", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const p = z.object({ status: z.enum(["TODO", "IN_PROGRESS", "REVIEW", "DONE", "BLOCKED"]) }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "Status inválido" }, 400);
+  const orgId = c.get("auth").organizationId;
+  const [item] = await db.update(tasks).set({ status: p.data.status }).where(and(eq(tasks.id, c.req.param("id")), eq(tasks.organizationId, orgId))).returning();
+  if (!item) return c.json({ error: "Tarefa não encontrada" }, 404);
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "task.status.updated", resourceType: "task", resourceId: item.id });
+  return c.json(item);
+});
 workspaceRoutes.post("/tasks", allowRoles("ADMIN", "EQUIPE"), async c => {
   const parsed = z.object({ title: z.string().min(2).max(200), description: z.string().max(5000).optional(), projectId: z.string().uuid().optional(), dueAt: z.string().datetime().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Dados inválidos" }, 400);
