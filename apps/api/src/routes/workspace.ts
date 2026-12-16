@@ -3,7 +3,7 @@ import { z } from "zod";
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/client.js";
 import argon2 from "argon2";
-import { clients, projects, tasks, auditLogs, memberships, users, notifications } from "../db/schema.js";
+import { clients, projects, tasks, auditLogs, memberships, users, notifications, sessions } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 export const workspaceRoutes = new Hono();
@@ -99,7 +99,7 @@ workspaceRoutes.patch("/members/:id/password", allowRoles("ADMIN"), async c => {
   const [membership] = await db.select().from(memberships).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, orgId))).limit(1);
   if (!membership) return c.json({ error: "Membro não encontrado" }, 404);
   await db.update(users).set({ passwordHash: await argon2.hash(p.data.password, { type: argon2.argon2id }) }).where(eq(users.id, membership.userId));
-  await db.delete((await import("../db/schema.js")).sessions).where(eq((await import("../db/schema.js")).sessions.userId, membership.userId));
+  await db.delete(sessions).where(eq(sessions.userId, membership.userId));
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "member.password.reset", resourceType: "membership", resourceId: membership.id });
   return c.json({ message: "Senha redefinida. Todas as sessões anteriores foram encerradas." });
 });
