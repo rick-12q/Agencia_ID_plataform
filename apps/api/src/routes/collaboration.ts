@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { db } from "../db/client.js";
-import { approvals, calendarEvents, invitations, memberships, notifications, orgs, projects, taskComments, tasks, users, credentialVault, auditLogs } from "../db/schema.js";
+import { approvals, calendarEvents, invitations, memberships, notifications, projects, taskComments, tasks, users, credentialVault, auditLogs } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 import { encryptSecret, decryptSecret } from "../security/crypto.js";
