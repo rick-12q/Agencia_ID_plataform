@@ -26,6 +26,18 @@ fileRoutes.post("/", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.insert(storedFiles).values({ organizationId: c.get("auth").organizationId, uploadedBy: c.get("auth").userId, originalName: basename(file.name).slice(0,255), storageKey: key, mimeType: file.type, sizeBytes: String(file.size), checksum: createHash("sha256").update(bytes).digest("hex") }).returning();
   return c.json(item, 201);
 });
+fileRoutes.get("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const orgId = c.get("auth").organizationId, id = c.req.param("id");
+  const [file] = await db.select({ id: storedFiles.id }).from(storedFiles).where(and(eq(storedFiles.id, id), eq(storedFiles.organizationId, orgId))).limit(1);
+  if (!file) return c.json({ error: "Arquivo não encontrado" }, 404);
+  return c.json(await db.select().from(fileVersions).where(and(eq(fileVersions.fileId, id), eq(fileVersions.organizationId, orgId))).orderBy(desc(fileVersions.createdAt)));
+});
+fileRoutes.get("/:id/versions/:versionId/download", allowRoles("ADMIN", "EQUIPE"), async c => {
+  const orgId = c.get("auth").organizationId, fileId = c.req.param("id");
+  const [version] = await db.select().from(fileVersions).where(and(eq(fileVersions.id, c.req.param("versionId")), eq(fileVersions.fileId, fileId), eq(fileVersions.organizationId, orgId))).limit(1);
+  if (!version) return c.json({ error: "Versão não encontrada" }, 404);
+  try { const bytes = await readFile(join(root, version.storageKey)); c.header("Content-Type", "application/octet-stream"); c.header("Content-Disposition", "attachment; filename=\"version-" + version.versionNumber + "\""); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+});
 fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
   if (!item) return c.json({ error: "Arquivo não encontrado" }, 404);
