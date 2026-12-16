@@ -1,4 +1,4 @@
-# AGENCY HUB
+# Plataforma ID
 
 Plataforma de gestão para agências, desenvolvida inicialmente em ambiente local com política de custo absoluto zero.
 
