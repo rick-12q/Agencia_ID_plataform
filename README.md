@@ -35,7 +35,7 @@ A integração inicial usa links `https://wa.me/` para abrir uma conversa inicia
    `CREATE ROLE id_local LOGIN PASSWORD 'local_only_change_me';`
    `CREATE DATABASE id_platform OWNER id_local;`
 3. Execute `npm install`.
-4. Copie `apps/api/.env.example` para `apps/api/.env`.
+4. Copie o arquivo de exemplo pelo PowerShell: `Copy-Item apps/api/.env.example apps/api/.env`.
 5. Gere uma chave local com `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` e substitua o valor de `CREDENTIALS_ENCRYPTION_KEY` no arquivo `.env`. Guarde essa chave em local seguro: sem ela, o cofre não poderá ser descriptografado.
 6. Execute `npm run db:generate` e `npm run db:migrate`.
 7. Execute `npm run dev` e abra `http://localhost:5173`.
