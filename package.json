@@ -1,0 +1,19 @@
+{
+  "name": "agencia-id-platform",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c blue,green \"npm run dev -w @id/api\" \"npm run dev -w @id/web\"",
+    "dev:api": "npm run dev -w @id/api",
+    "dev:web": "npm run dev -w @id/web",
+    "build": "npm run build -w @id/shared && npm run build -w @id/api && npm run build -w @id/web",
+    "lint": "npm run lint -w @id/shared && npm run lint -w @id/api && npm run lint -w @id/web",
+    "test": "npm run test -w @id/shared && npm run test -w @id/api && npm run test -w @id/web",
+    "db:generate": "npm run db:generate -w @id/api",
+    "db:migrate": "npm run db:migrate -w @id/api",
+    "db:studio": "npm run db:studio -w @id/api"
+  },
+  "devDependencies": { "concurrently": "^9.1.2", "typescript": "^5.7.3" },
+  "engines": { "node": ">=20.11" }
+}
