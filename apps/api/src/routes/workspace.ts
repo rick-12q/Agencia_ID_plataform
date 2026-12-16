@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/client.js";
+import argon2 from "argon2";
 import { clients, projects, tasks, auditLogs, memberships, users, notifications } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
@@ -80,15 +81,33 @@ workspaceRoutes.patch("/members/:id/role", allowRoles("ADMIN"), async c => {
   const p = z.object({ role: z.enum(["ADMIN", "EQUIPE", "CLIENTE"]) }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Papel inválido" }, 400);
   const orgId = c.get("auth").organizationId;
-  const [item] = await db.update(memberships).set({ role: p.data.role }).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, orgId))).returning();
+  const [current] = await db.select().from(memberships).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, orgId))).limit(1);
+  if (!current) return c.json({ error: "Membro não encontrado" }, 404);
+  if (current.role === "ADMIN" && p.data.role !== "ADMIN") {
+    const admins = await db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.organizationId, orgId), eq(memberships.role, "ADMIN")));
+    if (admins.length <= 1) return c.json({ error: "A organização precisa manter ao menos um administrador" }, 400);
+  }
+  const [item] = await db.update(memberships).set({ role: p.data.role }).where(eq(memberships.id, current.id)).returning();
   if (!item) return c.json({ error: "Membro não encontrado" }, 404);
   await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "membership.role.updated", resourceType: "membership", resourceId: item.id });
   return c.json({ id: item.id, role: item.role });
+});
+workspaceRoutes.patch("/members/:id/password", allowRoles("ADMIN"), async c => {
+  const p = z.object({ password: z.string().min(12).max(128) }).safeParse(await c.req.json().catch(() => null));
+  if (!p.success) return c.json({ error: "A senha deve ter entre 12 e 128 caracteres" }, 400);
+  const orgId = c.get("auth").organizationId;
+  const [membership] = await db.select().from(memberships).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, orgId))).limit(1);
+  if (!membership) return c.json({ error: "Membro não encontrado" }, 404);
+  await db.update(users).set({ passwordHash: await argon2.hash(p.data.password, { type: argon2.argon2id }) }).where(eq(users.id, membership.userId));
+  await db.delete((await import("../db/schema.js")).sessions).where(eq((await import("../db/schema.js")).sessions.userId, membership.userId));
+  await db.insert(auditLogs).values({ organizationId: orgId, actorUserId: c.get("auth").userId, action: "member.password.reset", resourceType: "membership", resourceId: membership.id });
+  return c.json({ message: "Senha redefinida. Todas as sessões anteriores foram encerradas." });
 });
 workspaceRoutes.delete("/members/:id", allowRoles("ADMIN"), async c => {
   const [membership] = await db.select().from(memberships).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, c.get("auth").organizationId))).limit(1);
   if (!membership) return c.json({ error: "Membro não encontrado" }, 404);
   if (membership.userId === c.get("auth").userId) return c.json({ error: "Não é possível remover seu próprio acesso" }, 400);
+  if (membership.role === "ADMIN") { const admins = await db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.organizationId, c.get("auth").organizationId), eq(memberships.role, "ADMIN"))); if (admins.length <= 1) return c.json({ error: "A organização precisa manter ao menos um administrador" }, 400); }
   await db.delete(memberships).where(eq(memberships.id, membership.id));
   await db.insert(auditLogs).values({ organizationId: c.get("auth").organizationId, actorUserId: c.get("auth").userId, action: "membership.removed", resourceType: "membership", resourceId: membership.id });
   return c.json({ message: "Acesso removido" });
