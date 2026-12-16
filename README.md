@@ -37,6 +37,6 @@ A integração inicial usa links `https://wa.me/` para abrir uma conversa inicia
 5. Execute `npm run db:generate` e `npm run db:migrate`.
 6. Execute `npm run dev` e abra `http://localhost:5173`.
 
-A API responde em `http://localhost:4000/health`. O armazenamento de arquivos é local em `storage/uploads` e não deve ser enviado ao Git.
+A API responde em `http://localhost:4000/health`. O armazenamento de arquivos é local em `apps/api/storage/uploads` e não deve ser enviado ao Git.
 
 **Atenção:** os comandos acima ainda precisam ser executados e validados no ambiente local. Não declare builds ou testes como aprovados sem executá-los.
