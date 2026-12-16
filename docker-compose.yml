@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: id_local
       POSTGRES_PASSWORD: local_only_change_me
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - id_platform_data:/var/lib/postgresql/data
     healthcheck:
