@@ -67,7 +67,7 @@ fileRoutes.get("/:id/portal-download", async c => {
 fileRoutes.get("/:id/download", allowRoles("ADMIN", "EQUIPE"), async c => {
   const [item] = await db.select().from(storedFiles).where(and(eq(storedFiles.id, c.req.param("id")), eq(storedFiles.organizationId, c.get("auth").organizationId))).limit(1);
   if (!item) return c.json({ error: "Arquivo não encontrado" }, 404);
-  try { const bytes = await readFile(join(root, item.storageKey)); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
+  try { const bytes = await storage.read(item.storageKey); c.header("Content-Type", item.mimeType); c.header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(item.originalName)}`); c.header("X-Content-Type-Options", "nosniff"); return c.body(bytes as unknown as BodyInit); } catch { return c.json({ error: "Arquivo indisponível" }, 404); }
 });
 fileRoutes.post("/:id/versions", allowRoles("ADMIN", "EQUIPE"), async c => {
   const form = await c.req.formData(), file = form.get("file");
