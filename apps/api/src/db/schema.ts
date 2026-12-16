@@ -114,3 +114,12 @@ export const privacyRequests = pgTable("privacy_requests", {
   resolvedBy: uuid("resolved_by").references(() => users.id), resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").defaultNow().notNull()
 }, t => [index("privacy_requests_org_idx").on(t.organizationId), index("privacy_requests_user_idx").on(t.userId)]);
+
+export const clientRequests = pgTable("client_requests", {
+  id: uuid("id").defaultRandom().primaryKey(), organizationId: uuid("organization_id").references(() => orgs.id).notNull(),
+  clientId: uuid("client_id").references(() => clients.id).notNull(), createdBy: uuid("created_by").references(() => users.id).notNull(),
+  title: varchar("title", { length: 180 }).notNull(), description: text("description"),
+  status: varchar("status", { length: 24 }).default("OPEN").notNull(), staffResponse: text("staff_response"),
+  respondedBy: uuid("responded_by").references(() => users.id), respondedAt: timestamp("responded_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, t => [index("client_requests_org_idx").on(t.organizationId), index("client_requests_client_idx").on(t.clientId)]);
