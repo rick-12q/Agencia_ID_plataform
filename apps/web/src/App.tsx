@@ -18,7 +18,8 @@ export default function App() {
   const [files, setFiles] = useState<Item[]>([]);
   const [vault, setVault] = useState<Item[]>([]);
   const [portal, setPortal] = useState<Portal>({ clients: [], projects: [], approvals: [] });
-  const [audit, setAudit] = useState<Item[]>([]);\n  const [members, setMembers] = useState<Item[]>([]);
+  const [audit, setAudit] = useState<Item[]>([]);
+  const [members, setMembers] = useState<Item[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [register, setRegister] = useState(false);
@@ -123,7 +124,10 @@ export default function App() {
     try { await api("/api/files", { method: "POST", body: data }); setUpload(null); await refresh(); setMessage("Arquivo armazenado localmente."); }
     catch (x) { setError(x instanceof Error ? x.message : "Erro no upload."); }
   }
-  async function loadAudit() { try { setAudit(await api("/api/audit")); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar auditoria."); } }\n  async function loadMembers() { try { setMembers(await api("/api/members")); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar equipe."); } }\n  async function changeRole(id: string, role: string) { try { await api("/api/members/" + id + "/role", { method: "PATCH", body: JSON.stringify({ role }) }); await loadMembers(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao alterar permissão."); } }\n  async function removeMember(id: string) { if (!window.confirm("Remover o acesso desta pessoa à organização?")) return; try { await api("/api/members/" + id, { method: "DELETE" }); await loadMembers(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao remover acesso."); } }
+  async function loadAudit() { try { setAudit(await api("/api/audit")); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar auditoria."); } }
+  async function loadMembers() { try { setMembers(await api("/api/members")); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar equipe."); } }
+  async function changeRole(id: string, role: string) { try { await api("/api/members/" + id + "/role", { method: "PATCH", body: JSON.stringify({ role }) }); await loadMembers(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao alterar permissão."); } }
+  async function removeMember(id: string) { if (!window.confirm("Remover o acesso desta pessoa à organização?")) return; try { await api("/api/members/" + id, { method: "DELETE" }); await loadMembers(); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao remover acesso."); } }
   async function loadPage(next: Page) {
     setPage(next); setError(""); setMessage("");
     try { if (next === "Administração" && user?.role === "ADMIN") await Promise.all([loadAudit(), loadMembers()]); }
