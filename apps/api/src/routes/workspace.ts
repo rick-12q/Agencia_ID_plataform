@@ -3,7 +3,7 @@ import { z } from "zod";
 import { eq, and, desc } from "drizzle-orm";
 import { db } from "../db/client.js";
 import argon2 from "argon2";
-import { clients, projects, tasks, auditLogs, memberships, users, notifications, sessions } from "../db/schema.js";
+import { clients, projects, tasks, auditLogs, memberships, users, notifications, sessions, clientPortalAccess } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 export const workspaceRoutes = new Hono();
@@ -83,6 +83,7 @@ workspaceRoutes.patch("/members/:id/role", allowRoles("ADMIN"), async c => {
   const orgId = c.get("auth").organizationId;
   const [current] = await db.select().from(memberships).where(and(eq(memberships.id, c.req.param("id")), eq(memberships.organizationId, orgId))).limit(1);
   if (!current) return c.json({ error: "Membro não encontrado" }, 404);
+  if (p.data.role === "CLIENTE") { const [portalAccess] = await db.select({ id: clientPortalAccess.id }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, orgId), eq(clientPortalAccess.userId, current.userId))).limit(1); if (!portalAccess) return c.json({ error: "Vincule o usuário a um cliente antes de atribuir o papel CLIENTE" }, 400); }
   if (current.role === "ADMIN" && p.data.role !== "ADMIN") {
     const admins = await db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.organizationId, orgId), eq(memberships.role, "ADMIN")));
     if (admins.length <= 1) return c.json({ error: "A organização precisa manter ao menos um administrador" }, 400);
