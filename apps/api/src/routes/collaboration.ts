@@ -111,7 +111,7 @@ collaborationRoutes.get("/portal", async c => {
   const auth = c.get("auth");
   if (auth.role !== "CLIENTE") return c.json({ error: "Portal exclusivo para clientes" }, 403);
   const access = await db.select({ clientId: clientPortalAccess.clientId }).from(clientPortalAccess).where(and(eq(clientPortalAccess.organizationId, auth.organizationId), eq(clientPortalAccess.userId, auth.userId)));
-  if (!access.length) return c.json({ clients: [], projects: [], approvals: [] });
+  if (!access.length) return c.json({ clients: [], projects: [], approvals: [], requests: [], files: [] });
   const ids = access.map(x => x.clientId);
   const clientRows = await db.select().from(clients).where(and(eq(clients.organizationId, auth.organizationId)));
   const visibleClients = clientRows.filter(x => ids.includes(x.id));
