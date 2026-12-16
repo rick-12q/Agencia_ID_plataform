@@ -24,4 +24,19 @@ A integração inicial usa links `https://wa.me/` para abrir uma conversa inicia
 
 ## Desenvolvimento
 
-Os comandos e pré-requisitos serão documentados conforme a implementação da Fase 1 for adicionada e testada. Não declare builds ou testes como aprovados sem executá-los localmente.
+### Requisitos
+- Node.js 20.11 ou superior
+- Docker Desktop (para PostgreSQL local)
+- Git
+
+### Iniciar no Windows (PowerShell)
+1. Clone o repositório e abra a pasta raiz no terminal.
+2. Execute `docker compose up -d`.
+3. Execute `npm install`.
+4. Copie `apps/api/.env.example` para `apps/api/.env`.
+5. Execute `npm run db:generate` e `npm run db:migrate`.
+6. Execute `npm run dev` e abra `http://localhost:5173`.
+
+A API responde em `http://localhost:4000/health`. O armazenamento de arquivos é local em `storage/uploads` e não deve ser enviado ao Git.
+
+**Atenção:** os comandos acima ainda precisam ser executados e validados no ambiente local. Não declare builds ou testes como aprovados sem executá-los.
