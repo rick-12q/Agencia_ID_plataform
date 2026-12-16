@@ -8,8 +8,9 @@ import { approvals, calendarEvents, invitations, memberships, notifications, pro
 import { requireAuth } from "../middleware/auth.js";
 import { allowRoles } from "../middleware/permissions.js";
 import { encryptSecret, decryptSecret } from "../security/crypto.js";
+export const publicCollaborationRoutes = new Hono();
 export const collaborationRoutes = new Hono();
-collaborationRoutes.post("/invitations/accept", async c => {
+publicCollaborationRoutes.post("/invitations/accept", async c => {
   const p = z.object({ token: z.string().min(32), name: z.string().min(2).max(160), password: z.string().min(12).max(128) }).safeParse(await c.req.json().catch(() => null));
   if (!p.success) return c.json({ error: "Dados inválidos" }, 400);
   const tokenHash = createHash("sha256").update(p.data.token).digest("hex");
