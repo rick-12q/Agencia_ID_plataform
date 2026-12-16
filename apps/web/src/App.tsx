@@ -17,7 +17,8 @@ export default function App() {
   const [notifications, setNotifications] = useState<Item[]>([]);
   const [approvals, setApprovals] = useState<Item[]>([]);
   const [files, setFiles] = useState<Item[]>([]);
-  const [fileComments, setFileComments] = useState<Record<string, Item[]>>({});\n  const [fileVersions, setFileVersions] = useState<Record<string, Item[]>>({});
+  const [fileComments, setFileComments] = useState<Record<string, Item[]>>({});
+  const [fileVersions, setFileVersions] = useState<Record<string, Item[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [taskComments, setTaskComments] = useState<Record<string, Item[]>>({});
   const [taskCommentDrafts, setTaskCommentDrafts] = useState<Record<string, string>>({});
@@ -131,7 +132,9 @@ export default function App() {
   }
   async function loadTaskComments(id: string) { try { const rows = await api("/api/tasks/" + id + "/comments"); setTaskComments(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar comentários da tarefa."); } }
   async function addTaskComment(id: string) { const body = taskCommentDrafts[id]?.trim(); if (!body) return; try { await api("/api/tasks/" + id + "/comments", { method: "POST", body: JSON.stringify({ body }) }); setTaskCommentDrafts(old => ({ ...old, [id]: "" })); await loadTaskComments(id); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao comentar tarefa."); } }
-  async function loadFileVersions(id: string) { try { const rows = await api("/api/files/" + id + "/versions"); setFileVersions(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar versões."); } }\n  async function uploadFileVersion(id: string, file: File) { const form = new FormData(); form.set("file", file); try { await api("/api/files/" + id + "/versions", { method: "POST", body: form }); await loadFileVersions(id); setMessage("Nova versão armazenada."); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao enviar versão."); } }\n  async function loadFileComments(id: string) { try { const rows = await api("/api/files/" + id + "/comments"); setFileComments(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar comentários."); } }
+  async function loadFileVersions(id: string) { try { const rows = await api("/api/files/" + id + "/versions"); setFileVersions(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar versões."); } }
+  async function uploadFileVersion(id: string, file: File) { const form = new FormData(); form.set("file", file); try { await api("/api/files/" + id + "/versions", { method: "POST", body: form }); await loadFileVersions(id); setMessage("Nova versão armazenada."); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao enviar versão."); } }
+  async function loadFileComments(id: string) { try { const rows = await api("/api/files/" + id + "/comments"); setFileComments(old => ({ ...old, [id]: rows })); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao carregar comentários."); } }
   async function addFileComment(id: string) { const body = commentDrafts[id]?.trim(); if (!body) return; try { await api("/api/files/" + id + "/comments", { method: "POST", body: JSON.stringify({ body }) }); setCommentDrafts(old => ({ ...old, [id]: "" })); await loadFileComments(id); } catch (x) { setError(x instanceof Error ? x.message : "Erro ao comentar arquivo."); } }
   async function uploadFile(e: FormEvent) {
     e.preventDefault(); if (!upload) return;
